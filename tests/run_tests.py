@@ -38,9 +38,16 @@ m = re.search(r"/\*PURE_START\*/(.*?)/\*PURE_END\*/", html, re.S)
 check("pure JS block extractable", bool(m))
 script_m = re.search(r"<script>(.*?)</script>", html, re.S)
 check("script block present", bool(script_m))
-check("no external CDN/deps", "http://" not in html.split("<script>")[0].replace(
-    "https://ahmedezzat72.github.io/", "").replace("https://github.com/ahmedezzat72", "")
-    and "cdn" not in html.lower() and "<link" not in html.lower())
+check("no CDN / external deps at all", "jsdelivr" not in html.lower()
+      and "exceljs" not in html.lower() and "<link" not in html.lower()
+      and 'src="http' not in html)
+check("v2 real-use UI present", all(x in html for x in [
+    "إعادة تهيئة / مسح كل البيانات", "تحميل بيانات SAMPLE", "بداية فارغة",
+    "نسخة احتياطية JSON", "استرجاع نسخة JSON", "استيراد أصناف CSV",
+    "تصدير Excel (.xls)", "دليل الاستخدام", "دفتر حركة المخزون",
+    "اقتراحات الشراء", "كشف حساب", "مسودة", "ملغاة", "مؤكدة"]))
+check("existing localStorage preserved (no wipe on upgrade)",
+      "preserve existing users" in html and "tradebooks-sample-v1" in html)
 check("SAMPLE marked in app", html.count("SAMPLE") >= 5)
 check("RTL Arabic app", 'lang="ar" dir="rtl"' in html)
 
@@ -92,6 +99,51 @@ const edge = computeState(
   [{id:"a",code:"A",name:"x",category:"c",unit:"u",cost:10,price:20,opening:5,reorder:5},
    {id:"b",code:"B",name:"y",category:"c",unit:"u",cost:10,price:20,opening:6,reorder:5}], [], "2026-12-26");
 out.edgeLow = [edge.stock.a.low, edge.stock.b.low, edge.lowCount];
+
+// ---- v2: draft/cancelled excluded ----
+const inv3 = JSON.parse(JSON.stringify(seed.invoices));
+inv3.push({id:"d1",no:"SAL-DRAFT",type:"sale",party:"عميل مسودة",itemId:"i1",qty:50,unitPrice:240,date:"2026-12-26",due:"2027-01-25",paid:0,status:"draft"});
+inv3.push({id:"c1",no:"SAL-CANC",type:"sale",party:"عميل ملغي",itemId:"i1",qty:50,unitPrice:240,date:"2026-12-26",due:"2027-01-25",paid:0,status:"cancelled"});
+const st3 = computeState(seed.items, inv3, "2026-12-26");
+out.draftCancelled = {sales:st3.sales, ar:st3.arTotal, stockI1:st3.stock.i1.qty,
+  draft:st3.draftCount, cancelled:st3.cancelledCount,
+  checks:zeroChecks(seed.items,inv3,"2026-12-26").map(c=>c.value),
+  statuses:[invoiceStatus(inv3[18],"2026-12-26"),invoiceStatus(inv3[19],"2026-12-26")]};
+// ---- v2 validation ----
+out.valDupCode = validateItem({code:"it-001",name:"x",category:"c",cost:1,price:2,opening:0,reorder:0},seed.items,null).length;
+out.valPaidOver = validateInvoice({no:"X1",type:"sale",party:"p",itemId:"i1",qty:1,unitPrice:100,paid:150,date:"2026-12-26",due:"2027-01-01",status:"confirmed"},seed.items,seed.invoices,null);
+out.valNegStock = validateInvoice({no:"X2",type:"sale",party:"p",itemId:"i1",qty:9999,unitPrice:240,paid:0,date:"2026-12-26",due:"2027-01-01",status:"confirmed"},seed.items,seed.invoices,null);
+out.valDraftBigOk = validateInvoice({no:"X3",type:"sale",party:"p",itemId:"i1",qty:9999,unitPrice:240,paid:0,date:"2026-12-26",due:"2027-01-01",status:"draft"},seed.items,seed.invoices,null).length;
+out.valBadDates = validateInvoice({no:"X4",type:"sale",party:"p",itemId:"i1",qty:1,unitPrice:10,paid:0,date:"2026-02-30",due:"2026-01-01",status:"confirmed"},seed.items,seed.invoices,null).length;
+out.valDupNo = validateInvoice({no:"sal-201",type:"sale",party:"p",itemId:"i1",qty:1,unitPrice:10,paid:0,date:"2026-12-26",due:"2027-01-01",status:"confirmed"},seed.items,seed.invoices,null).length;
+// ---- v2 CSV import with error report ----
+const itemsCsv = "item_code,name,category,unit,cost,price,opening_qty,reorder_level\nNEW-1,صنف جديد,عام,قطعة,10,15,5,2\nIT-001,مكرر,عام,قطعة,1,2,0,0\n,بلا كود,عام,قطعة,1,2,0,0\n";
+const impI = importItemsCSV(itemsCsv, seed.items, "t");
+out.impItems = {added:impI.added.length, errors:impI.errors.length};
+const invCsv = "invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status\nIMP-1,sale,عميل مستورد,IT-001,2,240,100,2026-12-26,2027-01-25,confirmed\nIMP-2,sale,عميل,NOPE,1,10,0,2026-12-26,2027-01-25,confirmed\nIMP-3,sale,عميل,IT-001,1,10,999,2026-12-26,2027-01-25,confirmed\n";
+const impV = importInvoicesCSV(invCsv, seed.items, seed.invoices, "t");
+out.impInvoices = {added:impV.added.length, errors:impV.errors.length, firstErr:impV.errors[0]||""};
+// ---- v2 reports ----
+const ledger = stockLedger(seed.items, seed.invoices, "i1");
+out.ledger = {rows:ledger.length, lastBalance:ledger[ledger.length-1].balance, firstType:ledger[0].type};
+const sugg = purchaseSuggestions(seed.items, seed.invoices, "2026-12-26");
+out.sugg = sugg.map(x=>({code:x.code,qty:x.qty,suggested:x.suggested,est:x.estCost}));
+const margins = marginReport(seed.items, seed.invoices);
+out.marginSum = {revenue:Math.round(margins.reduce((a,m)=>a+m.revenue,0)*100)/100,
+                 cogs:Math.round(margins.reduce((a,m)=>a+m.cogs,0)*100)/100};
+const stmt = partyStatement(seed.invoices, seed.invoices[8].party, "2026-12-26");
+out.stmt = {rows:stmt.rows.length,total:stmt.total,paid:stmt.paid,balance:stmt.balance};
+// ---- v2 backup validation ----
+out.backupOk = validateDataset(makeBackup({items:seed.items,invoices:seed.invoices,meta:{mode:"sample"}},"2026-12-26")).length;
+out.backupBad = validateDataset({items:[{id:"a",code:"X",name:"n",category:"c",cost:-1,price:1,opening:0,reorder:0}],
+  invoices:[{id:"v",no:"1",type:"sale",party:"p",itemId:"missing",qty:1,unitPrice:1,paid:5,date:"bad",due:"2026-01-01"}]}).length;
+out.backupNotObj = validateDataset("nope").length;
+// ---- v2 Excel SpreadsheetML (no CDN) ----
+const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26");
+const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
+out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
+  xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0,
+  invRows:sheets[1].rows.length};
 console.log(JSON.stringify(out));
 """
     with tempfile.TemporaryDirectory() as td:
@@ -131,6 +183,40 @@ console.log(JSON.stringify(out));
         check("checks stay zero after live entry", all(v == 0 for v in a["checks"]))
         check("reorder boundary qty==level alerts", o["edgeLow"] == [True, False, 1],
               str(o["edgeLow"]))
+        dc = o["draftCancelled"]
+        check("draft+cancelled excluded from sales/AR/stock",
+              dc["sales"] == 84185 and dc["ar"] == 57560 and dc["stockI1"] == 160
+              and dc["draft"] == 1 and dc["cancelled"] == 1, str(dc))
+        check("checks zero with draft/cancelled present", all(v == 0 for v in dc["checks"]))
+        check("doc statuses surfaced", dc["statuses"] == ["draft", "cancelled"], str(dc["statuses"]))
+        check("duplicate item code rejected (case-insensitive)", o["valDupCode"] >= 1)
+        check("paid > total rejected", any("أكبر من إجمالي" in m for m in o["valPaidOver"]), str(o["valPaidOver"]))
+        check("negative stock sale prevented", any("سالبًا" in m for m in o["valNegStock"]), str(o["valNegStock"]))
+        check("draft may exceed stock (not counted)", o["valDraftBigOk"] == 0)
+        check("invalid date + due<date rejected", o["valBadDates"] >= 1)
+        check("duplicate invoice no rejected", o["valDupNo"] >= 1)
+        check("items CSV import: 1 added, 2 row errors",
+              o["impItems"] == {"added": 1, "errors": 2}, str(o["impItems"]))
+        check("invoices CSV import: 1 added, 2 row errors with row numbers",
+              o["impInvoices"]["added"] == 1 and o["impInvoices"]["errors"] == 2
+              and "صف" in o["impInvoices"]["firstErr"], str(o["impInvoices"]))
+        check("stock ledger i1 ends at 160 from opening",
+              o["ledger"]["lastBalance"] == 160 and o["ledger"]["firstType"] == "opening"
+              and o["ledger"]["rows"] >= 3, str(o["ledger"]))
+        check("purchase suggestions for 3 low items, qty>0",
+              len(o["sugg"]) == 3 and all(x["suggested"] > 0 and x["est"] > 0 for x in o["sugg"]),
+              str(o["sugg"]))
+        check("margin report sums = sales/COGS",
+              o["marginSum"] == {"revenue": 84185, "cogs": 57640}, str(o["marginSum"]))
+        check("party statement totals consistent",
+              o["stmt"]["rows"] >= 1 and abs(o["stmt"]["total"] - o["stmt"]["paid"]
+              - o["stmt"]["balance"]) < 0.01, str(o["stmt"]))
+        check("backup of seed validates clean", o["backupOk"] == 0)
+        check("corrupt backup rejected with multiple errors", o["backupBad"] >= 3, str(o["backupBad"]))
+        check("non-object backup rejected", o["backupNotObj"] >= 1)
+        check("Excel .xls SpreadsheetML: 5 sheets, 18 invoice rows",
+              o["excel"]["sheets"] == 5 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"],
+              str(o["excel"]))
 
 # ---------- workbook structure / formulas ----------
 xlsx = ROOT / "trading-inventory-erp.xlsx"
@@ -150,7 +236,12 @@ if xlsx.exists():
     check("live formulas present (>300)", len(formulas) > 300, str(len(formulas)))
     check("SUMIFS used", any("SUMIFS" in f for f in formulas))
     check("COUNTIFS used", any("COUNTIFS" in f for f in formulas))
-    check("no external links", not any("[" in f or "http" in f for f in formulas))
+    check("no external links in formulas", not any("[" in f or "http" in f for f in formulas))
+    check("invoice doc-status column + confirmed criteria",
+          wb["فواتير"]["Q3"].value == "حالة المستند"
+          and any('"مؤكدة"' in f for f in formulas))
+    check("stock purchase-suggestion columns",
+          wb["مخزون"]["L3"].value == "كمية شراء مقترحة")
     check("as-of date cell present", wb["أعمار AR-AP"]["B2"].value is not None)
     check("freeze panes set", all(wb[s].freeze_panes for s in expected[1:5]))
     check("filters set", bool(wb["فواتير"].auto_filter.ref) and bool(wb["أصناف"].auto_filter.ref))
@@ -205,6 +296,9 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
+check("README v2 real-use 2026-12-26",
+      "v2" in readme and "2026-12-26" in readme and "مسودة" in readme
+      and "نسخة احتياطية" in readme)
 check("README honest scope + author links",
       "AI" in readme and "https://github.com/ahmedezzat72" in readme
       and "https://ahmedezzat72.github.io/" in readme)
@@ -213,3 +307,4 @@ print(f"\n{PASS} passed, {FAIL} failed")
 if FAILURES:
     print("Failures:", ", ".join(FAILURES))
 sys.exit(1 if FAIL else 0)
+

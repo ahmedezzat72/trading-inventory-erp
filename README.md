@@ -1,4 +1,4 @@
-# TradeBooks — نظام التجارة والمخزون والذمم ⚖️
+# TradeBooks v2 — نظام التجارة والمخزون والذمم ⚖️ (استخدام حقيقي + SAMPLE اختياري)
 
 ![TradeBooks preview — illustration from SAMPLE values](preview.svg)
 
@@ -6,7 +6,21 @@
 
 **وعد النظام:** شركة تجارية صغيرة ترى في شاشة واحدة: مبيعاتها ومشترياتها، مخزونها وقيمته بالتكلفة، ما لها عند العملاء (AR) وما عليها للموردين (AP) موزعة على فئات أعمار، وهامش ربحها الإجمالي، والأصناف التي تحتاج إعادة طلب — وكل رقم يتحرك مع الفلاتر، وفحوصات صفرية تثبت أن الفرق **0.00**.
 
-> ⚠️ **كل البيانات خيالية وموسومة SAMPLE** — أسماء الأطراف والأصناف عامة، وليست بيانات أي شركة حقيقية.
+> ⚠️ **بيانات SAMPLE خيالية وموسومة بوضوح** — أسماء الأطراف والأصناف عامة، وليست بيانات أي شركة حقيقية. في v2 هي **اختيارية**: المستخدم الجديد يبدأ فارغًا، ومن لديه بيانات محفوظة في متصفحه تبقى كما هي دون مسح.
+
+## ما الجديد في v2 — استخدام حقيقي (2026-12-26)
+
+- **بداية فارغة** للمستخدم الجديد، وزر «تحميل بيانات SAMPLE التجريبية» للتجربة، وشريط وضع يوضح دائمًا: تجريبي SAMPLE / فارغ / بياناتك الحقيقية.
+- **«إعادة تهيئة / مسح كل البيانات»** بتأكيد مزدوج وتنبيه لأخذ نسخة احتياطية أولًا. بيانات المستخدمين الحاليين في localStorage **لا تُمسح** بالتحديث.
+- **حالات مستند:** فاتورة **مؤكدة / مسودة / ملغاة** — المؤكدة فقط تدخل في المبيعات والمخزون والذمم والهامش؛ المسودة والملغاة محفوظة للمراجعة ولا تُحتسب. حالة السداد (مسددة/جزئية/مفتوحة/متأخرة) مشتقة تلقائيًا.
+- **تحقق صارم:** كود صنف فريد، رقم فاتورة فريد، كمية > صفر، المسدد ≤ إجمالي الفاتورة، تواريخ صحيحة والاستحقاق لا يسبق الفاتورة، ومنع بيع مؤكد يجعل المخزون سالبًا — برسائل عربية واضحة داخل النموذج.
+- **استيراد CSV للأصناف والفواتير** مع تقرير أخطاء برقم الصف وسبب الرفض (الصفوف السليمة تُستورد، ولا استيراد صامت ناقص). **تصدير CSV** للأصناف والفواتير والمخزون وأعمار الذمم.
+- **تصدير Excel ‏(.xls)** متعدد الشيتات (أصناف/فواتير/مخزون/أعمار/هامش) بصيغة SpreadsheetML — **بدون أي CDN أو مكتبة خارجية**.
+- **نسخة احتياطية JSON** تنزيلًا واسترجاعًا مع تحقق كامل من البنية والأكواد والمراجع قبل الاستبدال؛ الملف التالف يُرفض دون لمس بياناتك.
+- **تقارير جديدة:** دفتر حركة مخزون برصيد جارٍ لكل صنف، اقتراحات شراء للأصناف المنخفضة (كمية + تكلفة تقديرية + آخر مورد)، تقرير هامش حسب الصنف، وكشف حساب عميل/مورد — مع طباعة التقارير فقط أو المخزون أو الأعمار.
+- **دليل استخدام عربي** داخل التطبيق بخطوات العمل اليومي وصيغ CSV والافتراضات والحدود.
+- فلاتر إضافية: حالة المستند ونطاق تاريخ الفواتير، فوق البحث والتصنيف والنوع والطرف وحالة السداد وتاريخ الأعمار.
+- مصنف Excel المرافق محدّث بنفس المنطق: عمود حالة مستند (المؤكدة فقط تُحتسب في كل SUMIFS/COUNTIFS)، وكمية شراء مقترحة وتكلفتها في شيت المخزون، وتحقق إدخال للقيم غير السالبة.
 
 ## لمن هذا النظام؟
 
@@ -18,7 +32,7 @@
 
 🔗 **Live demo / العرض الحي:** https://ahmedezzat72.github.io/trading-inventory-erp/
 
-أو افتح `index.html` مباشرة في المتصفح — ملف واحد، عربي RTL، **بدون أي مكتبات أو CDN خارجية**، ويحفظ تعديلاتك في متصفحك (localStorage).
+أو افتح `index.html` مباشرة في المتصفح — ملف واحد، عربي RTL، **بدون أي مكتبات أو CDN خارجية**، ويحفظ تعديلاتك محليًا في متصفحك (localStorage). المستخدم الجديد يبدأ فارغًا ويحمّل SAMPLE اختياريًا من الزر.
 
 ## المزايا حسب الوحدة
 
@@ -29,9 +43,11 @@
 | 🧾 الفواتير والأطراف | فواتير بيع وشراء بسداد جزئي أو كامل، أرصدة عملاء وموردين، حالات: مسددة/جزئية/مفتوحة/متأخرة |
 | 🏬 المخزون والتقييم | حركة كل صنف: أول المدة + شراء − بيع = الرصيد، والتقييم بالتكلفة، وتنبيه إعادة الطلب |
 | ⏳ أعمار الذمم | AR وAP في فئات: غير مستحق، 1–30، 31–60، 61–90، أكثر من 90 — مقابل تاريخ «كما في» قابل للتعديل |
+| 📈 التقارير | دفتر حركة مخزون، اقتراحات شراء، هامش حسب الصنف، كشف حساب طرف، طباعة تقرير محدد |
+| 📖 دليل الاستخدام | خطوات العمل الحقيقي وصيغ الاستيراد والنسخ الاحتياطي والحدود — داخل التطبيق |
 | ✅ الفحوصات الصفرية | 6 فحوصات مطابقة يجب أن تظهر 0.00 دائمًا |
 
-**فلاتر موحّدة:** بحث، تصنيف، نوع فاتورة، طرف، حالة سداد، وتاريخ أعمار — تحدّث المؤشرات والرسوم (CSS/SVG نقية) والجداول معًا. كذلك: تصدير/استيراد CSV، طباعة، إعادة بيانات SAMPLE، ومسح كامل.
+**فلاتر موحّدة:** بحث، تصنيف، نوع فاتورة، طرف، حالة سداد، حالة مستند، نطاق تاريخ، وتاريخ أعمار — تحدّث المؤشرات والرسوم والجداول معًا. كذلك: استيراد/تصدير CSV، Excel ‏(.xls)، نسخة JSON، طباعة، تحميل SAMPLE، وإعادة تهيئة بتأكيد مزدوج.
 
 البيانات التجريبية: **10 أصناف و18 فاتورة** (10 بيع + 8 شراء) بسداد جزئي وتواريخ استحقاق موزعة على كل فئات الأعمار، و3 أصناف عند حد إعادة الطلب. تواريخ البذرة نسبية ليوم الفتح حتى تبقى الأعمار حيّة دائمًا.
 
@@ -43,7 +59,9 @@
 
 ## البدء السريع
 
-**الويب:** افتح `index.html` في أي متصفح حديث. جرّب تغيير تاريخ «كما في» ولاحظ انتقال الفواتير بين فئات الأعمار، ثم أضف فاتورة بيع وراقب المخزون والهامش والفحوصات.
+**الويب:** افتح `index.html` في أي متصفح حديث. ستبدأ فارغًا: حمّل SAMPLE للتجربة أو أدخل أصنافك مباشرة. جرّب تغيير تاريخ «كما في»، وإضافة فاتورة مسودة ثم تأكيدها ومراقبة المخزون والهامش والفحوصات، وخذ نسخة JSON قبل أي مسح.
+
+**صيغ الاستيراد:** أصناف `item_code,name,category,unit,cost,price,opening_qty,reorder_level` — فواتير `invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status` (type: sale/purchase، وstatus: confirmed/draft/cancelled اختياري).
 
 **Excel:** افتح `trading-inventory-erp.xlsx` — لا ماكرو ولا روابط خارجية. **الأصفر = إدخال، الأزرق = معادلة.** لإعادة بناء الملف:
 
@@ -66,7 +84,8 @@ python3 tests/run_tests.py
 - **AR** = إجمالي فواتير البيع − المسدد. **AP** = إجمالي فواتير الشراء − المسدد.
 - **فئة العمر** من أيام التأخير عن الاستحقاق حتى تاريخ «كما في»: ≤0 غير مستحق، 1–30، 31–60، 61–90، >90. تُحتسب الأرصدة المتبقية فقط.
 - **تنبيه إعادة الطلب** عندما يكون الرصيد ≤ حد إعادة الطلب.
-- كل فاتورة مرتبطة بصنف واحد وطرف واحد (تبسيط تعليمي مقصود).
+- كل فاتورة مرتبطة بصنف واحد وطرف واحد؛ لفاتورة متعددة الأصناف أدخل سطرًا لكل صنف.
+- المسودة والملغاة لا تدخل في أي حساب؛ المؤكدة فقط. البيانات محلية في متصفح واحد — النسخة الاحتياطية JSON مسؤولية المستخدم.
 
 ## شيتات المصنف (Excel)
 
@@ -74,8 +93,8 @@ python3 tests/run_tests.py
 |---|---|
 | شرح | الغرض والمنطق والافتراضات وبداية فترة جديدة |
 | أصناف | مدخلات الأصناف (30 صفًا بصفوف احتياطية) |
-| فواتير | 60 صف فاتورة بمعادلات إجمالي/متبقي/تأخير/فئة/حالة/COGS حية |
-| مخزون | حركة وتقييم بـ SUMIFS لكل صنف + تنبيهات |
+| فواتير | 60 صف فاتورة بمعادلات حية + عمود حالة مستند (مؤكدة فقط تُحتسب) وتحقق إدخال |
+| مخزون | حركة وتقييم بـ SUMIFS لكل صنف + تنبيهات + كمية شراء مقترحة وتكلفتها التقديرية |
 | أعمار AR-AP | تاريخ «كما في» + فئات الأعمار بـ SUMIFS/COUNTIFS |
 | لوحة | مؤشرات حية: مبيعات/AR/AP/COGS/هامش/مخزون/تنبيهات |
 | فحوصات | فروق صفرية يجب أن تكون 0.00 |
@@ -95,7 +114,7 @@ python3 tests/run_tests.py
 
 ## النطاق الصادق — ما ليس هذا النظام
 
-- نموذج **محفظة أعمال وتعليم (portfolio / learning SAMPLE)** صمّمه محاسب؛ العرض التجريبي على الويب بُني **بمساعدة الذكاء الاصطناعي**، وليس ادعاء خبرة برمجية.
+- أداة متابعة تشغيلية لشركة تجارية صغيرة ضمن **محفظة أعمال** صمّمها محاسب؛ تطبيق الويب بُني **بمساعدة الذكاء الاصطناعي**، وليس ادعاء خبرة برمجية. بيانات SAMPLE للتجربة فقط.
 - ليس بديلًا عن نظام ERP متكامل، ولا يقدم إقرارات أو تقديمًا ضريبيًا، ولا يدّعي إقفالًا شهريًا كاملًا.
 - لا ضرائب قيمة مضافة أو خصم من المنبع في الحسابات؛ فاتورة = صنف واحد؛ تكلفة ثابتة بلا FIFO/متوسط متحرك.
 - لا توجد بيانات حقيقية لأي شركة، ولا أسماء عملاء أو موردين حقيقيين.
@@ -126,11 +145,11 @@ python3 tests/run_tests.py
 
 ## English summary
 
-**TradeBooks** is an Arabic-first (RTL) trading, inventory and receivables/payables sample system: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
+**TradeBooks v2 (2026-12-26)** is an Arabic-first (RTL) trading, inventory and receivables/payables system for real small-business use with an optional labelled SAMPLE dataset: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
 
-It ships as a zero-dependency single-file web app (`index.html`) plus a matching Arabic RTL Excel workbook with live `SUMIFS`/`COUNTIFS` formulas (yellow = input, blue = formula, no macros, no external links), generated by `build_workbook.py` and verified by `tests/run_tests.py`.
+v2 adds: empty start (existing localStorage preserved), confirmed/draft/cancelled invoice statuses (only confirmed counts), strict validation (unique codes/numbers, paid ≤ total, no negative stock, valid dates), CSV import for items and invoices with per-row error reports, CSV exports, a no-CDN SpreadsheetML Excel (.xls) export, validated JSON backup/restore, stock ledger, low-stock purchase suggestions, per-item margin report, party statements, print-one-report, and an in-app Arabic usage guide. It ships as a zero-dependency single-file web app (`index.html`) plus a matching Arabic RTL Excel workbook with live `SUMIFS`/`COUNTIFS` formulas (yellow = input, blue = formula, no macros, no external links), generated by `build_workbook.py` and verified by `tests/run_tests.py`.
 
-All data is fictional and marked **SAMPLE**. This is a portfolio/learning sample designed by an accountant (Ahmed Ezzat Ahmed — financial reporting, P&L & revenue reconciliation, Excel systems; Cairo & Remote); the web demo was built with AI assistance. It is not a full ERP replacement and makes no tax-filing claims.
+The bundled demo data is fictional and marked **SAMPLE**; real user data stays in the user's own browser (localStorage) with JSON backup. This is a portfolio/learning sample designed by an accountant (Ahmed Ezzat Ahmed — financial reporting, P&L & revenue reconciliation, Excel systems; Cairo & Remote); the web demo was built with AI assistance. It is not a full ERP replacement and makes no tax-filing claims.
 
 **Live demo:** https://ahmedezzat72.github.io/trading-inventory-erp/ ·
 Portfolio: https://ahmedezzat72.github.io/ · GitHub: https://github.com/ahmedezzat72
