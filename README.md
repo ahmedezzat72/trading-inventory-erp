@@ -16,9 +16,9 @@
 
 ## العرض التجريبي المباشر
 
-🔗 **Live demo (placeholder — not yet published / لم يُنشر بعد):** https://ahmedezzat72.github.io/trading-inventory-erp/
+🔗 **Live demo / العرض الحي:** https://ahmedezzat72.github.io/trading-inventory-erp/
 
-حتى النشر، افتح `index.html` مباشرة في المتصفح — ملف واحد، عربي RTL، **بدون أي مكتبات أو CDN خارجية**، ويحفظ تعديلاتك في متصفحك (localStorage).
+أو افتح `index.html` مباشرة في المتصفح — ملف واحد، عربي RTL، **بدون أي مكتبات أو CDN خارجية**، ويحفظ تعديلاتك في متصفحك (localStorage).
 
 ## المزايا حسب الوحدة
 
@@ -39,7 +39,7 @@
 
 ![Preview illustration](preview.svg)
 
-الرسم التوضيحي أعلاه مبني على قيم البذرة نفسها (مبيعات 84,185 ج · AR 57,560 ج · مخزون 125,050 ج · هامش 31.53%) وهو **ليس لقطة شاشة**. لقطات حقيقية ستُضاف عند النشر.
+الرسم التوضيحي أعلاه مبني على قيم البذرة نفسها (مبيعات 84,185 ج · AR 57,560 ج · مخزون 125,050 ج · هامش 31.53%) وهو **ليس لقطة شاشة**. 
 
 ## البدء السريع
 
@@ -132,7 +132,7 @@ It ships as a zero-dependency single-file web app (`index.html`) plus a matching
 
 All data is fictional and marked **SAMPLE**. This is a portfolio/learning sample designed by an accountant (Ahmed Ezzat Ahmed — financial reporting, P&L & revenue reconciliation, Excel systems; Cairo & Remote); the web demo was built with AI assistance. It is not a full ERP replacement and makes no tax-filing claims.
 
-**Live demo placeholder (not yet published):** https://ahmedezzat72.github.io/trading-inventory-erp/ ·
+**Live demo:** https://ahmedezzat72.github.io/trading-inventory-erp/ ·
 Portfolio: https://ahmedezzat72.github.io/ · GitHub: https://github.com/ahmedezzat72
 
 © Ahmed Ezzat — portfolio SAMPLE.
