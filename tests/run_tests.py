@@ -202,9 +202,9 @@ check("sample-data.csv SAMPLE + 28 data rows",
 svg = (ROOT / "preview.svg").read_text(encoding="utf-8")
 check("preview.svg SAMPLE watermark", "SAMPLE" in svg)
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
-check("README demo placeholder marked unpublished",
+check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
-      and "not yet published" in readme)
+      and "not yet published" not in readme)
 check("README honest scope + author links",
       "AI" in readme and "https://github.com/ahmedezzat72" in readme
       and "https://ahmedezzat72.github.io/" in readme)
