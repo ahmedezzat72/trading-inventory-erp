@@ -41,6 +41,7 @@ check("script block present", bool(script_m))
 check("no CDN / external deps at all", "jsdelivr" not in html.lower()
       and "exceljs" not in html.lower() and "<link" not in html.lower()
       and 'src="http' not in html)
+check("v3 purchase control UI present", all(x in html for x in ["مطابقة ثلاثية","معامل التحويل","معاينة تكلفة FIFO","مستلم غير مفوتر","استيراد مطابقة CSV","v3"]))
 check("v2 real-use UI present", all(x in html for x in [
     "إعادة تهيئة / مسح كل البيانات", "تحميل بيانات SAMPLE", "بداية فارغة",
     "نسخة احتياطية JSON", "استرجاع نسخة JSON", "استيراد أصناف CSV",
@@ -139,7 +140,45 @@ out.backupBad = validateDataset({items:[{id:"a",code:"X",name:"n",category:"c",c
   invoices:[{id:"v",no:"1",type:"sale",party:"p",itemId:"missing",qty:1,unitPrice:1,paid:5,date:"bad",due:"2026-01-01"}]}).length;
 out.backupNotObj = validateDataset("nope").length;
 // ---- v2 Excel SpreadsheetML (no CDN) ----
-const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26");
+// ---- v3 conversion, three-way match, costing preview ----
+out.seedPurchaseDocs = seed.purchaseDocs.length;
+out.conversion = {i3:convertQty(4,seed.items[2].conversionFactor),
+  stockPrice:stockUnitPrice(2100,50), i9Factor:itemConversion(seed.items[8])};
+const pm = purchaseMatchSummary(seed.purchaseDocs, seed.items);
+out.matchSummary = {total:pm.total,matched:pm.matched,partial:pm.partial,exceptions:pm.exceptions,
+  waiting:pm.waiting,grir:pm.grirValue,receivedNotInvoiced:pm.receivedNotInvoicedValue,
+  invoicedNotReceived:pm.invoicedNotReceivedValue,held:pm.heldAmount,payable:pm.payableRecommended,
+  statuses:pm.rows.map(r=>r.match.status)};
+const priceDoc = threeWayMatch(seed.purchaseDocs[1],seed.items[2]);
+out.priceException = {pct:priceDoc.priceVarPct,amount:priceDoc.priceVarAmount,
+  allowed:priceDoc.allowedPriceVar,held:priceDoc.heldAmount,payable:priceDoc.payableRecommended};
+const withinTol = threeWayMatch({...seed.purchaseDocs[0],billedPrice:178},seed.items[0]);
+out.withinTolerance = {status:withinTol.status,amount:withinTol.priceVarAmount,allowed:withinTol.allowedPriceVar};
+out.badPurchaseDoc = validatePurchaseDoc({poNo:"PO-501",supplier:"",itemId:"missing",orderUnit:"",conversionFactor:0,
+  orderedQty:0,poPrice:-1,receivedQty:1,receiptNo:"",billedQty:1,supplierInvoiceNo:"",billedPrice:1,
+  tolerancePct:101,toleranceAmount:0},seed.items,seed.purchaseDocs,null).length;
+const pdCsv = "po_no,supplier,item_code,order_unit,conversion_factor,ordered_qty,po_price,receipt_no,receipt_date,receiver,received_qty,supplier_invoice_no,supplier_invoice_date,billed_qty,billed_price,tolerance_pct,tolerance_amount,owner,next_action,reason\nPO-900,مورد اختبار,IT-009,كرتونة,12,2,1080,GRN-900,2026-12-26,مخزن,2,SUP-900,2026-12-26,2,1080,2,50,محاسب,سداد,\nPO-901,مورد,NOPE,قطعة,1,1,10,,,,0,,,,0,0,2,0,,,\n";
+const impPd = importPurchaseDocsCSV(pdCsv,seed.items,seed.purchaseDocs,"t");
+out.impPurchaseDocs = {added:impPd.added.length,errors:impPd.errors.length,
+  stockQty:impPd.added.length?threeWayMatch(impPd.added[0],seed.items[8]).receivedStock:0};
+const costing = costingPreview(seed.items,seed.invoices);
+out.costing = {rows:costing.length,
+  fifoChecks:costing.map(c=>c.fifoCheck),movingChecks:costing.map(c=>c.movingCheck),
+  fifoCogs:Math.round(costing.reduce((a,c)=>a+c.fifoCogs,0)*100)/100,
+  movingCogs:Math.round(costing.reduce((a,c)=>a+c.movingCogs,0)*100)/100,
+  fifoClosing:Math.round(costing.reduce((a,c)=>a+c.fifoClosing,0)*100)/100,
+  movingClosing:Math.round(costing.reduce((a,c)=>a+c.movingClosing,0)*100)/100};
+const knownCost = costingPreview(
+  [{id:"k",code:"K",name:"known",category:"c",unit:"u",cost:10,price:25,opening:100,reorder:0}],
+  [{id:"a",no:"P1",type:"purchase",party:"s",itemId:"k",qty:100,unitPrice:12,date:"2026-01-02",due:"2026-01-02",paid:0},
+   {id:"b",no:"S1",type:"sale",party:"c",itemId:"k",qty:150,unitPrice:25,date:"2026-01-03",due:"2026-01-03",paid:0},
+   {id:"c",no:"P2",type:"purchase",party:"s",itemId:"k",qty:100,unitPrice:14,date:"2026-01-04",due:"2026-01-04",paid:0},
+   {id:"d",no:"S2",type:"sale",party:"c",itemId:"k",qty:100,unitPrice:25,date:"2026-01-05",due:"2026-01-05",paid:0}])[0];
+out.knownCost = knownCost;
+out.backupV3 = makeBackup({items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs,meta:{mode:"sample"}},"2026-12-27");
+out.backupV3Errors = validateDataset(out.backupV3).length;
+out.backupV2Errors = validateDataset({items:seed.items,invoices:seed.invoices}).length;
+const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs);
 const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
 out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
   xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0,
@@ -214,9 +253,39 @@ console.log(JSON.stringify(out));
         check("backup of seed validates clean", o["backupOk"] == 0)
         check("corrupt backup rejected with multiple errors", o["backupBad"] >= 3, str(o["backupBad"]))
         check("non-object backup rejected", o["backupNotObj"] >= 1)
-        check("Excel .xls SpreadsheetML: 5 sheets, 18 invoice rows",
-              o["excel"]["sheets"] == 5 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"],
+        check("Excel .xls SpreadsheetML: 7 sheets, 18 invoice rows",
+              o["excel"]["sheets"] == 7 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"],
               str(o["excel"]))
+        check("v3 seed purchase docs = 5", o["seedPurchaseDocs"] == 5)
+        check("unit conversion 4 packs x50 and stock price 42",
+              o["conversion"] == {"i3": 200, "stockPrice": 42, "i9Factor": 12}, str(o["conversion"]))
+        ms = o["matchSummary"]
+        check("three-way statuses matched exception exception waiting partial",
+              ms["statuses"] == ["matched", "exception", "exception", "waiting_invoice", "partial"], str(ms))
+        check("match summary GRIR and held amounts",
+              ms["exceptions"] == 2 and ms["receivedNotInvoiced"] == 10875
+              and ms["invoicedNotReceived"] == 1500 and ms["held"] == 1900, str(ms))
+        check("price exception uses lower of pct and cash cap",
+              o["priceException"] == {"pct": 4.76, "amount": 400, "allowed": 100,
+                                      "held": 400, "payable": 8400}, str(o["priceException"]))
+        check("price inside tolerance stays matched",
+              o["withinTolerance"]["status"] == "matched"
+              and o["withinTolerance"]["amount"] == 30, str(o["withinTolerance"]))
+        check("invalid purchase doc rejected with many errors", o["badPurchaseDoc"] >= 6)
+        check("purchase match CSV import converts cartons to stock units",
+              o["impPurchaseDocs"] == {"added": 1, "errors": 1, "stockQty": 24},
+              str(o["impPurchaseDocs"]))
+        check("costing preview checks zero for every item",
+              all(abs(v) < 0.005 for v in o["costing"]["fifoChecks"])
+              and all(abs(v) < 0.005 for v in o["costing"]["movingChecks"]), str(o["costing"]))
+        kc = o["knownCost"]
+        check("known FIFO COGS 2900 closing 700",
+              kc["fifoCogs"] == 2900 and kc["fifoClosing"] == 700 and kc["fifoCheck"] == 0, str(kc))
+        check("known moving average COGS 2950 closing 650",
+              kc["movingCogs"] == 2950 and kc["movingClosing"] == 650 and kc["movingCheck"] == 0, str(kc))
+        check("backup v3 includes purchase docs and v2 backup still validates",
+              o["backupV3"]["version"] == 3 and len(o["backupV3"]["purchaseDocs"]) == 5
+              and o["backupV3Errors"] == 0 and o["backupV2Errors"] == 0)
 
 # ---------- workbook structure / formulas ----------
 xlsx = ROOT / "trading-inventory-erp.xlsx"
@@ -224,8 +293,8 @@ check("workbook exists", xlsx.exists())
 if xlsx.exists():
     from openpyxl import load_workbook
     wb = load_workbook(xlsx)
-    expected = ["شرح", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "فحوصات"]
-    check("7 Arabic sheets", wb.sheetnames == expected, str(wb.sheetnames))
+    expected = ["شرح", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "فحوصات"]
+    check("9 Arabic sheets v3", wb.sheetnames == expected, str(wb.sheetnames))
     check("all sheets RTL", all(wb[s].sheet_view.rightToLeft for s in expected))
     formulas = []
     for s in expected:
@@ -248,6 +317,13 @@ if xlsx.exists():
     seed_rows = sum(1 for r in wb["فواتير"].iter_rows(min_row=4, max_row=63, max_col=1)
                     if r[0].value)
     check("18 seeded invoice rows", seed_rows == 18, str(seed_rows))
+    check("item conversion columns", wb["أصناف"]["I3"].value == "وحدة الشراء"
+          and wb["أصناف"]["J6"].value == 50 and wb["أصناف"]["J12"].value == 12)
+    check("match sheet seeded 5 docs with status formulas",
+          sum(1 for r in range(4, 24) if wb["مطابقة"].cell(row=r, column=1).value) == 5
+          and "استثناء" in str(wb["مطابقة"]["Z4"].value))
+    check("costing preview sheet seeded", wb["معاينة تكلفة"]["E4"].value is not None
+          and wb["معاينة تكلفة"]["H4"].value is not None)
 
     # ---------- LibreOffice recalc ----------
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
@@ -261,7 +337,7 @@ if xlsx.exists():
                   (r.stdout + r.stderr)[:400])
             if out.exists():
                 wb2 = load_workbook(out, data_only=True)
-                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 11)]
+                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 13)]
                 check("recalculated checks all 0", all(v == 0 for v in vals), str(vals))
                 dash = wb2["لوحة"]
                 check("recalc sales 84185 / AR 57560 / AP 29200",
@@ -279,6 +355,15 @@ if xlsx.exists():
                         for c in row:
                             if isinstance(c.value, str) and c.value.startswith("#"):
                                 errors.append(f"{s}!{c.coordinate}={c.value}")
+                match_statuses = [wb2["مطابقة"].cell(row=r, column=26).value for r in range(4, 9)]
+                check("recalc match statuses", match_statuses == [
+                    "مطابقة - جاهز للسداد", "استثناء - احجب قبل السداد",
+                    "استثناء - احجب قبل السداد", "انتظار فاتورة مورد", "مطابقة جزئية"],
+                    str(match_statuses))
+                check("recalc GRIR 9375 and held 1900",
+                      abs(sum(wb2["مطابقة"].cell(row=r, column=27).value or 0 for r in range(4, 9)) - 9375) < 0.01
+                      and abs(sum(wb2["مطابقة"].cell(row=r, column=31).value or 0 for r in range(4, 9)) - 1900) < 0.01)
+                check("recalc dashboard exceptions 2", dash["B19"].value == 2, str(dash["B19"].value))
                 check("no formula errors after recalc", not errors, "; ".join(errors[:8]))
     else:
         print("SKIP  LibreOffice not available — recalc checks skipped")
@@ -296,6 +381,7 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
+check("README v3 match conversion costing", "v3" in readme and "مطابقة ثلاثية" in readme and "FIFO" in readme)
 check("README v2 real-use 2026-12-26",
       "v2" in readme and "2026-12-26" in readme and "مسودة" in readme
       and "نسخة احتياطية" in readme)

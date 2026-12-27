@@ -1,4 +1,4 @@
-# TradeBooks v2 — نظام التجارة والمخزون والذمم ⚖️ (استخدام حقيقي + SAMPLE اختياري)
+# TradeBooks v3 — نظام التجارة والمخزون والذمم ⚖️ (استخدام حقيقي + SAMPLE اختياري)
 
 ![TradeBooks preview — illustration from SAMPLE values](preview.svg)
 
@@ -7,6 +7,16 @@
 **وعد النظام:** شركة تجارية صغيرة ترى في شاشة واحدة: مبيعاتها ومشترياتها، مخزونها وقيمته بالتكلفة، ما لها عند العملاء (AR) وما عليها للموردين (AP) موزعة على فئات أعمار، وهامش ربحها الإجمالي، والأصناف التي تحتاج إعادة طلب — وكل رقم يتحرك مع الفلاتر، وفحوصات صفرية تثبت أن الفرق **0.00**.
 
 > ⚠️ **بيانات SAMPLE خيالية وموسومة بوضوح** — أسماء الأطراف والأصناف عامة، وليست بيانات أي شركة حقيقية. في v2 هي **اختيارية**: المستخدم الجديد يبدأ فارغًا، ومن لديه بيانات محفوظة في متصفحه تبقى كما هي دون مسح.
+
+## ما الجديد في v3 — مطابقة ثلاثية وتحويل وحدات ومعاينة تكلفة (2026-12-27)
+
+- **مطابقة ثلاثية قبل السداد:** سجل مستقل لامر الشراء واذن الاستلام وفاتورة المورد، بحالات مطابقة ومطابقة جزئية وانتظار استلام وانتظار فاتورة واستثناء. الكمية المفوترة اكبر من المستلمة تحجب، وفرق السعر يقارن بسماح هو الاقل بين النسبة والحد النقدي عند ادخالهما.
+- **GRIR رقابي:** مستلم غير مفوتر ومفوتر غير مستلم ومقترح جاهز للسداد ومبلغ محجوب ومسؤول وخطوة تالية. السجل لا يرحل قيدا ولا يضاعف المخزون او الذمم؛ فاتورة الشراء المؤكدة هي التي تحرك الحسابات الاساسية.
+- **تحويل وحدات:** لكل صنف وحدة مخزون ووحدة شراء ومعامل يعني عدد وحدات المخزون في وحدة شراء واحدة. مثال SAMPLE: رزمة كرتون تساوي 50 قطعة، وكرتونة اقلام تساوي 12 علبة. تظهر الكميات والاسعار بوحدة الشراء ووحدة المخزون.
+- **معاينة FIFO والمتوسط المتحرك:** مقارنة من اول المدة والحركات المؤكدة بترتيب التاريخ، مع طبقات FIFO المتبقية وفحص COGS زائد مخزون ناقص قيمة متاحة يساوي صفر. المعاينة لا تغير تقييم اللوحة الاساسي بالتكلفة الثابتة.
+- استيراد وتصدير CSV للمطابقة باخطاء مرقمة، ونسخة JSON اصدار 3 تشمل سجل المطابقة مع قبول نسخ v2، وتصدير Excel من الويب اصبح 7 شيتات.
+- مصنف Excel اصبح 9 شيتات: اضيف شيت مطابقة بمعادلات حية وشيت معاينة تكلفة، واعمدة وحدة شراء ومعامل وتكلفة وحدة شراء في الاصناف.
+- بيانات SAMPLE للمطابقة خمس حالات: مطابقة، فرق سعر، مفوتر اكبر من مستلم، مستلم غير مفوتر، وفاتورة جزئية. اجماليات v2 الاساسية ثابتة.
 
 ## ما الجديد في v2 — استخدام حقيقي (2026-12-26)
 
@@ -79,7 +89,7 @@ python3 tests/run_tests.py
 ## منطق الحساب والافتراضات
 
 - **كمية المخزون** لكل صنف = رصيد أول المدة + كميات الشراء − كميات البيع.
-- **تقييم المخزون** = الرصيد × **تكلفة الصنف الثابتة** من شيت/جدول الأصناف. *افتراض صريح: لا متوسط متحرك ولا FIFO في هذا النموذج التعليمي.*
+- **تقييم المخزون الاساسي** = الرصيد × **تكلفة الصنف الثابتة** من شيت/جدول الأصناف. *FIFO والمتوسط المتحرك في v3 معاينة مقارنة فقط.*
 - **COGS** = كمية المبيعات × تكلفة الصنف. **مجمل الربح** = المبيعات − COGS، و**الهامش %** = مجمل الربح ÷ المبيعات.
 - **AR** = إجمالي فواتير البيع − المسدد. **AP** = إجمالي فواتير الشراء − المسدد.
 - **فئة العمر** من أيام التأخير عن الاستحقاق حتى تاريخ «كما في»: ≤0 غير مستحق، 1–30، 31–60، 61–90، >90. تُحتسب الأرصدة المتبقية فقط.
@@ -97,6 +107,8 @@ python3 tests/run_tests.py
 | مخزون | حركة وتقييم بـ SUMIFS لكل صنف + تنبيهات + كمية شراء مقترحة وتكلفتها التقديرية |
 | أعمار AR-AP | تاريخ «كما في» + فئات الأعمار بـ SUMIFS/COUNTIFS |
 | لوحة | مؤشرات حية: مبيعات/AR/AP/COGS/هامش/مخزون/تنبيهات |
+| مطابقة | امر واستلام وفاتورة بتحويل وحدات وحالة وGRIR ومقترح سداد ومحجوب |
+| معاينة تكلفة | FIFO ومتوسط متحرك وطبقات وفحص صفر، مقارنة فقط |
 | فحوصات | فروق صفرية يجب أن تكون 0.00 |
 
 إعدادات طباعة A4 أفقي، تجميد صفوف العناوين، وفلاتر على الجداول.
@@ -116,7 +128,7 @@ python3 tests/run_tests.py
 
 - أداة متابعة تشغيلية لشركة تجارية صغيرة ضمن **محفظة أعمال** صمّمها محاسب؛ تطبيق الويب بُني **بمساعدة الذكاء الاصطناعي**، وليس ادعاء خبرة برمجية. بيانات SAMPLE للتجربة فقط.
 - ليس بديلًا عن نظام ERP متكامل، ولا يقدم إقرارات أو تقديمًا ضريبيًا، ولا يدّعي إقفالًا شهريًا كاملًا.
-- لا ضرائب قيمة مضافة أو خصم من المنبع في الحسابات؛ فاتورة = صنف واحد؛ تكلفة ثابتة بلا FIFO/متوسط متحرك.
+- لا ضرائب قيمة مضافة أو خصم من المنبع في الحسابات؛ فاتورة = صنف واحد؛ تكلفة اساسية ثابتة ومعاينة FIFO ومتوسط متحرك لا تغير اللوحة.
 - لا توجد بيانات حقيقية لأي شركة، ولا أسماء عملاء أو موردين حقيقيين.
 
 ## الملفات
@@ -145,7 +157,7 @@ python3 tests/run_tests.py
 
 ## English summary
 
-**TradeBooks v2 (2026-12-26)** is an Arabic-first (RTL) trading, inventory and receivables/payables system for real small-business use with an optional labelled SAMPLE dataset: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
+**TradeBooks v3 (2026-12-27)** adds three-way PO, receipt and supplier-invoice matching with unit conversion, price tolerance, GRIR control amounts, held and payable-recommended values, plus FIFO and moving-average costing preview. The match register is a payment control only and does not double-post stock or AP. Earlier **TradeBooks v2 (2026-12-26)** is an Arabic-first (RTL) trading, inventory and receivables/payables system for real small-business use with an optional labelled SAMPLE dataset: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
 
 v2 adds: empty start (existing localStorage preserved), confirmed/draft/cancelled invoice statuses (only confirmed counts), strict validation (unique codes/numbers, paid ≤ total, no negative stock, valid dates), CSV import for items and invoices with per-row error reports, CSV exports, a no-CDN SpreadsheetML Excel (.xls) export, validated JSON backup/restore, stock ledger, low-stock purchase suggestions, per-item margin report, party statements, print-one-report, and an in-app Arabic usage guide. It ships as a zero-dependency single-file web app (`index.html`) plus a matching Arabic RTL Excel workbook with live `SUMIFS`/`COUNTIFS` formulas (yellow = input, blue = formula, no macros, no external links), generated by `build_workbook.py` and verified by `tests/run_tests.py`.
 

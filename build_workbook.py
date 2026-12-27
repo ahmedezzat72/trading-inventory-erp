@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build trading-inventory-erp.xlsx — TradeBooks v2 trading / inventory / AR-AP workbook (SAMPLE seed, real-use ready).
+"""Build trading-inventory-erp.xlsx — TradeBooks v3 trading / inventory / AR-AP workbook (SAMPLE seed, real-use ready).
 
 Standalone openpyxl builder. Usage:
     python3 build_workbook.py [output.xlsx]
@@ -20,17 +20,17 @@ from openpyxl.worksheet.datavalidation import DataValidation
 TODAY = date.today()
 
 ITEMS = [
-    # code, name, category, unit, cost, price, opening, reorder
-    ("IT-001", "ورق طباعة A4 (كرتونة)", "قرطاسية", "كرتونة", 180, 240, 120, 30),
-    ("IT-002", "حبر طابعة ليزر", "إلكترونيات", "قطعة", 650, 850, 25, 30),
-    ("IT-003", "كرتون تغليف متوسط", "مواد تغليف", "قطعة", 45, 70, 300, 80),
-    ("IT-004", "شريط لاصق عريض", "مواد تغليف", "لفة", 28, 45, 180, 50),
-    ("IT-005", "لوحة مفاتيح مكتبية", "إلكترونيات", "قطعة", 420, 590, 40, 45),
-    ("IT-006", "ماوس لاسلكي", "إلكترونيات", "قطعة", 260, 380, 55, 15),
-    ("IT-007", "كابل HDMI 1.5م", "إلكترونيات", "قطعة", 110, 175, 70, 20),
-    ("IT-008", "دفتر ملاحظات A5", "قرطاسية", "قطعة", 35, 60, 200, 60),
-    ("IT-009", "أقلام جاف (علبة 12)", "أدوات مكتبية", "علبة", 90, 140, 90, 25),
-    ("IT-010", "فلاش USB 64GB", "إلكترونيات", "قطعة", 210, 320, 35, 40),
+    # code, name, category, stock unit, cost, price, opening, reorder, purchase unit, conversion factor
+    ("IT-001", "ورق طباعة A4 (كرتونة)", "قرطاسية", "كرتونة", 180, 240, 120, 30, "كرتونة", 1),
+    ("IT-002", "حبر طابعة ليزر", "إلكترونيات", "قطعة", 650, 850, 25, 30, "قطعة", 1),
+    ("IT-003", "كرتون تغليف متوسط", "مواد تغليف", "قطعة", 45, 70, 300, 80, "رزمة", 50),
+    ("IT-004", "شريط لاصق عريض", "مواد تغليف", "لفة", 28, 45, 180, 50, "لفة", 1),
+    ("IT-005", "لوحة مفاتيح مكتبية", "إلكترونيات", "قطعة", 420, 590, 40, 45, "قطعة", 1),
+    ("IT-006", "ماوس لاسلكي", "إلكترونيات", "قطعة", 260, 380, 55, 15, "قطعة", 1),
+    ("IT-007", "كابل HDMI 1.5م", "إلكترونيات", "قطعة", 110, 175, 70, 20, "قطعة", 1),
+    ("IT-008", "دفتر ملاحظات A5", "قرطاسية", "قطعة", 35, 60, 200, 60, "قطعة", 1),
+    ("IT-009", "أقلام جاف (علبة 12)", "أدوات مكتبية", "علبة", 90, 140, 90, 25, "كرتونة", 12),
+    ("IT-010", "فلاش USB 64GB", "إلكترونيات", "قطعة", 210, 320, 35, 40, "قطعة", 1),
 ]
 
 # no, type(بيع/شراء), party, item_code, qty, unit_price, date_offset, due_offset, paid
@@ -55,6 +55,16 @@ INVOICES = [
     ("SAL-210", "بيع", "عميل ب — متجر تجزئة (SAMPLE)", "IT-004", 120, 45, -38, -8, 2000),
 ]
 
+# po, supplier, item, order unit, factor, ordered, po price, receipt, received,
+# supplier invoice, billed, billed price, tolerance %, tolerance amount, owner, next, reason
+PURCHASE_DOCS = [
+    ("PO-501", "مورد أ — مستلزمات (SAMPLE)", "IT-001", "كرتونة", 1, 10, 175, "GRN-501", 10, "SUP-501", 10, 175, 0.02, 100, "محاسب مشتريات", "جاهز للسداد حسب الاستحقاق", ""),
+    ("PO-502", "مورد ب — تغليف (SAMPLE)", "IT-003", "رزمة", 50, 4, 2100, "GRN-502", 4, "SUP-502", 4, 2200, 0.02, 100, "مشتريات", "مراجعة زيادة السعر او طلب اشعار دائن", "سعر الفاتورة اعلى من الامر"),
+    ("PO-503", "مورد ج — إلكترونيات (SAMPLE)", "IT-006", "قطعة", 1, 30, 250, "GRN-503", 24, "SUP-503", 30, 250, 0.02, 100, "مخزن ومشتريات", "حجب قيمة 6 قطع او انتظار باقي التسليم", "مفوتر اكبر من مستلم"),
+    ("PO-504", "مورد أ — مستلزمات (SAMPLE)", "IT-002", "قطعة", 1, 15, 620, "GRN-504", 15, "", 0, 0, 0.02, 100, "محاسب موردين", "طلب فاتورة المورد", "مستلم غير مفوتر"),
+    ("PO-505", "مورد ج — إلكترونيات (SAMPLE)", "IT-007", "قطعة", 1, 40, 105, "GRN-505", 40, "SUP-505", 25, 105, 0.02, 100, "محاسب موردين", "متابعة فاتورة باقي 15 قطعة", "فاتورة جزئية"),
+]
+
 NAVY = "07182E"
 TEAL = "0E7490"
 YELLOW = PatternFill("solid", fgColor="FFF3B0")   # input
@@ -73,7 +83,8 @@ PCT = '0.00%'
 DATEFMT = 'yyyy-mm-dd'
 
 # data row ranges (spare capacity for rollover / new rows)
-ITEM_FIRST, ITEM_LAST = 4, 33        # 30 item rows (10 seeded)
+ITEM_FIRST, ITEM_LAST = 4, 33
+MATCH_FIRST, MATCH_LAST = 4, 23        # 30 item rows (10 seeded)
 INV_FIRST, INV_LAST = 4, 63          # 60 invoice rows (18 seeded)
 
 
@@ -138,7 +149,7 @@ def build(out_path: Path) -> Path:
         ("الأصفر = إدخال", "اكتب فقط في الخلايا الصفراء. الخلايا الزرقاء معادلات — لا تكتب فوقها."),
         ("تاريخ الأعمار", "غيّر خلية «كما في» في شيت (أعمار AR-AP) وستتحدث الفئات والحالات فورًا. التواريخ التجريبية مولّدة نسبيًا ليوم إنشاء الملف."),
         ("منطق المخزون", "رصيد الصنف = رصيد أول المدة + كميات الشراء − كميات البيع (SUMIFS من شيت الفواتير)."),
-        ("التقييم — افتراض", "قيمة المخزون = الرصيد × تكلفة الصنف الثابتة في شيت الأصناف. لا يوجد متوسط متحرك ولا FIFO في هذا النموذج التعليمي."),
+        ("التقييم — افتراض", "قيمة المخزون الاساسية = الرصيد × تكلفة الصنف الثابتة. شيت معاينة تكلفة يقارن FIFO والمتوسط المتحرك فقط ولا يغير اللوحة."),
         ("تكلفة البضاعة COGS", "لكل فاتورة بيع: الكمية × تكلفة الصنف. هامش الربح الإجمالي = (المبيعات − COGS) ÷ المبيعات."),
         ("الذمم", "AR = إجمالي فواتير البيع − المسدد. AP = إجمالي فواتير الشراء − المسدد. الأعمار على الرصيد المتبقي فقط حسب أيام التأخير عن الاستحقاق."),
         ("تنبيه إعادة الطلب", "يظهر عندما يكون رصيد الصنف ≤ حد إعادة الطلب."),
@@ -147,7 +158,8 @@ def build(out_path: Path) -> Path:
         ("حالة المستند", "عمود (حالة المستند) في شيت الفواتير: مؤكدة تُحتسب في كل الإجماليات والمخزون والذمم؛ مسودة وملغاة محفوظة ولا تُحتسب أبدًا — تمامًا كتطبيق الويب."),
         ("اقتراح الشراء", "شيت المخزون يعرض كمية مقترحة للأصناف عند حد الطلب أو أقل (ترفع الرصيد لضعف الحد) وتكلفتها التقديرية بالتكلفة الثابتة."),
         ("بداية فترة جديدة", "انسخ الملف، حدّث أرصدة أول المدة في شيت الأصناف، وامسح صفوف الفواتير الصفراء فقط. توجد صفوف احتياطية (30 صنفًا / 60 فاتورة) بمعادلات جاهزة."),
-        ("حدود النموذج", "فاتورة = صنف واحد، تقييم بالتكلفة الثابتة بلا متوسط متحرك أو FIFO، ولا ضرائب في الحسابات. أداة متابعة لشركة صغيرة وليست بديلًا عن محاسب أو نظام متكامل، ولا تقدم إقرارات ضريبية."),
+        ("الاصدار v3 — مطابقة وتحويل وتكلفة (2026-12-27)", "شيت مطابقة ثلاثية يربط امر الشراء والاستلام وفاتورة المورد قبل السداد، بتحويل وحدة الشراء الى وحدة المخزون وسماح سعر وGRIR رقابي. السجل لا يضاعف المخزون او الذمم. شيت معاينة تكلفة يعرض FIFO والمتوسط المتحرك بفحص صفر."),
+        ("حدود النموذج", "فاتورة = صنف واحد، تقييم اساسي بالتكلفة الثابتة ومعاينة FIFO ومتوسط فقط، ولا ضرائب في الحسابات. أداة متابعة لشركة صغيرة وليست بديلًا عن محاسب أو نظام متكامل، ولا تقدم إقرارات ضريبية."),
         ("المصمم", "أحمد عزت أحمد — محاسب (تقارير مالية ومطابقة إيرادات وأنظمة Excel) — القاهرة وعن بُعد. https://ahmedezzat72.github.io/"),
         ("الترخيص", "© Ahmed Ezzat — portfolio SAMPLE. بيانات خيالية بالكامل؛ أسماء الأطراف والأصناف عامة."),
     ]
@@ -160,21 +172,22 @@ def build(out_path: Path) -> Path:
 
     # ---------------- أصناف ----------------
     ws = wb.create_sheet("أصناف")
-    headers = ["كود الصنف", "اسم الصنف", "التصنيف", "الوحدة", "التكلفة (ج)", "سعر البيع (ج)", "رصيد أول المدة", "حد إعادة الطلب"]
-    setup(ws, "الأصناف", [14, 30, 18, 12, 15, 15, 16, 16])
-    note(ws, 2, "أصفر = إدخال. التكلفة هنا هي أساس تقييم المخزون وCOGS. صفوف احتياطية حتى الصف 33.", len(headers))
+    headers = ["كود الصنف", "اسم الصنف", "التصنيف", "وحدة المخزون", "التكلفة (ج)", "سعر البيع (ج)", "رصيد أول المدة", "حد إعادة الطلب", "وحدة الشراء", "معامل التحويل", "تكلفة وحدة الشراء (ج)"]
+    setup(ws, "الأصناف", [14, 30, 18, 14, 15, 15, 16, 16, 14, 15, 18])
+    note(ws, 2, "أصفر = إدخال. المعامل يعني وحدات مخزون في وحدة شراء واحدة، وتكلفة وحدة الشراء معادلة. صفوف احتياطية حتى الصف 33.", len(headers))
     for i, h in enumerate(headers, 1):
         put(ws, 3, i, h)
     style_header(ws, 3, len(headers))
     for idx in range(ITEM_FIRST, ITEM_LAST + 1):
         seed = ITEMS[idx - ITEM_FIRST] if idx - ITEM_FIRST < len(ITEMS) else None
-        vals = list(seed) if seed else [None] * 8
+        vals = list(seed) if seed else [None] * 10
         for col, v in enumerate(vals, 1):
             fmt = MONEY if col in (5, 6) else (QTY if col in (7, 8) else None)
             put(ws, idx, col, v, fill=YELLOW, fmt=fmt,
-                align="center" if col in (1, 3, 4) else "right")
+                align="center" if col in (1, 3, 4, 9) else "right")
+        put(ws, idx, 11, f'=IF($A{idx}="","",ROUND($E{idx}*$J{idx},2))', fill=BLUE, fmt=MONEY)
     ws.freeze_panes = "A4"
-    ws.auto_filter.ref = f"A3:H{ITEM_LAST}"
+    ws.auto_filter.ref = f"A3:K{ITEM_LAST}"
 
     # ---------------- فواتير ----------------
     ws = wb.create_sheet("فواتير")
@@ -327,6 +340,9 @@ def build(out_path: Path) -> Path:
         ("عدد فواتير الشراء", f'=COUNTIF({B},"شراء")', QTY, ""),
         ("AR متأخر أكثر من 90 يوم (ج)", "='أعمار AR-AP'!B9", MONEY, "يحتاج متابعة تحصيل"),
         ("AP متأخر أكثر من 90 يوم (ج)", "='أعمار AR-AP'!C9", MONEY, "يحتاج جدولة سداد"),
+        ("استثناءات مطابقة شراء", f'=COUNTIF(مطابقة!Z{MATCH_FIRST}:Z{MATCH_LAST},"استثناء*")', QTY, "احجب قبل السداد"),
+        ("GRIR رقابي (ج)", f"=SUM(مطابقة!AA{MATCH_FIRST}:AA{MATCH_LAST})", MONEY, "مستلم ناقص مفوتر بسعر الامر"),
+        ("محجوب من مطابقة الشراء (ج)", f"=SUM(مطابقة!AE{MATCH_FIRST}:AE{MATCH_LAST})", MONEY, "فرق سعر او كمية غير مستلمة"),
     ]
     # rows start at row 3; formulas above assume B3=sales ... keep in sync
     for j, (label, formula, fmt, hint) in enumerate(rows):
@@ -335,6 +351,112 @@ def build(out_path: Path) -> Path:
         put(ws, r, 2, formula, fill=BLUE, fmt=fmt, font=BOLD, align="center")
         put(ws, r, 3, hint)
         ws.row_dimensions[r].height = 24
+
+
+    # ---------------- مطابقة ثلاثية ----------------
+    ws = wb.create_sheet("مطابقة")
+    headers = ["امر الشراء", "المورد", "كود الصنف", "وحدة الشراء", "المعامل", "كمية الامر", "سعر الامر",
+               "اذن الاستلام", "مستلم", "فاتورة المورد", "مفوتر", "سعر الفاتورة", "سماح سعر", "حد سماح نقدي",
+               "المسؤول", "الخطوة التالية", "سبب الاستثناء", "امر مخزون", "مستلم مخزون", "مفوتر مخزون",
+               "سعر امر مخزون", "سعر فاتورة مخزون", "فرق سعر %", "فرق سعر", "سماح مسموح", "الحالة",
+               "GRIR", "مستلم غير مفوتر", "مفوتر غير مستلم", "مقترح للسداد", "محجوب"]
+    setup(ws, "مطابقة ثلاثية امر واستلام وفاتورة", [14, 30, 12, 13, 10, 11, 12, 14, 11, 14, 11, 13, 10, 13, 18, 30, 26] + [14] * 14)
+    note(ws, 2, "اصفر = ادخال بوحدة الشراء، ازرق = تحويل وحالة وGRIR رقابي. لا يضاعف هذا الشيت المخزون او الذمم. السماح هو الاقل بين النسبة والحد النقدي عند ادخالهما.", len(headers))
+    for i, h in enumerate(headers, 1):
+        put(ws, 3, i, h)
+    style_header(ws, 3, len(headers))
+    for idx in range(MATCH_FIRST, MATCH_LAST + 1):
+        seed = PURCHASE_DOCS[idx - MATCH_FIRST] if idx - MATCH_FIRST < len(PURCHASE_DOCS) else None
+        vals = list(seed) if seed else [None] * 17
+        for col, v in enumerate(vals, 1):
+            fmt = MONEY if col in (7, 12, 14) else (PCT if col == 13 else ("#,##0.00" if col in (5, 6, 9, 11) else None))
+            put(ws, idx, col, v, fill=YELLOW, fmt=fmt, align="center" if col in (1, 3, 4, 8, 10) else "right")
+        formulas = {
+            18: f'=IF($A{idx}="","",ROUND($F{idx}*$E{idx},2))',
+            19: f'=IF($A{idx}="","",ROUND($I{idx}*$E{idx},2))',
+            20: f'=IF($A{idx}="","",ROUND($K{idx}*$E{idx},2))',
+            21: f'=IF($A{idx}="","",IF($E{idx}=0,0,ROUND($G{idx}/$E{idx},2)))',
+            22: f'=IF($A{idx}="","",IF($E{idx}=0,0,ROUND($L{idx}/$E{idx},2)))',
+            23: f'=IF($A{idx}="","",IF($G{idx}=0,0,($L{idx}-$G{idx})/$G{idx}))',
+            24: f'=IF($A{idx}="","",ROUND(($L{idx}-$G{idx})*$K{idx},2))',
+            25: f'=IF($A{idx}="","",IF($N{idx}>0,MIN(ROUND($G{idx}*$K{idx}*$M{idx},2),$N{idx}),ROUND($G{idx}*$K{idx}*$M{idx},2)))',
+            26: (f'=IF($A{idx}="","",IF(OR($T{idx}>$S{idx},$X{idx}>$Y{idx}+0.004,$I{idx}>$F{idx}),"استثناء - احجب قبل السداد",'
+                 f'IF($I{idx}<=0,"انتظار استلام",IF($K{idx}<=0,"انتظار فاتورة مورد",'
+                 f'IF(OR($K{idx}<$I{idx},$I{idx}<$F{idx}),"مطابقة جزئية","مطابقة - جاهز للسداد")))))'),
+            27: f'=IF($A{idx}="","",ROUND(($S{idx}-$T{idx})*$U{idx},2))',
+            28: f'=IF($A{idx}="","",ROUND(MAX(0,$S{idx}-$T{idx})*$U{idx},2))',
+            29: f'=IF($A{idx}="","",ROUND(MAX(0,$T{idx}-$S{idx})*$U{idx},2))',
+            30: f'=IF($A{idx}="","",ROUND(MIN($K{idx},$I{idx})*IF($X{idx}>$Y{idx}+0.004,$G{idx},$L{idx}),2))',
+            31: f'=IF($A{idx}="","",ROUND(MAX(0,$K{idx}*$L{idx}-$AD{idx}),2))',
+        }
+        for col, formula in formulas.items():
+            fmt = PCT if col == 23 else ("#,##0.00" if col in (18, 19, 20) else MONEY)
+            put(ws, idx, col, formula, fill=BLUE, fmt=None if col == 26 else fmt,
+                align="center" if col == 26 else "right")
+    ws.freeze_panes = "A4"
+    ws.auto_filter.ref = f"A3:AE{MATCH_LAST}"
+
+    # ---------------- معاينة تكلفة ----------------
+    # FIFO / moving COGS seed values computed from the same chronological SAMPLE
+    # movements as the web preview; closing and checks remain live formulas.
+    def costing_seed():
+        out = {}
+        for code, _name, _cat, _unit, cost, _price, opening, _reorder, _pu, _factor in ITEMS:
+            moves = sorted([v for v in INVOICES if v[3] == code],
+                           key=lambda v: (v[6], 0 if v[1] == "شراء" else 1, v[0]))
+            layers = [[opening, cost]] if opening else []
+            fifo = 0.0
+            ma_qty, ma_value, ma_cogs = opening, opening * cost, 0.0
+            for _no, typ, _party, _code, qty, price, *_rest in moves:
+                if typ == "شراء":
+                    layers.append([qty, price])
+                    ma_qty += qty
+                    ma_value += qty * price
+                else:
+                    need = qty
+                    while need > 0 and layers:
+                        take = min(need, layers[0][0])
+                        fifo += take * layers[0][1]
+                        layers[0][0] -= take
+                        need -= take
+                        if layers[0][0] <= 0:
+                            layers.pop(0)
+                    if ma_qty > 0:
+                        take = min(qty, ma_qty)
+                        c = ma_value * take / ma_qty
+                        ma_cogs += c
+                        ma_value -= c
+                        ma_qty -= take
+            out[code] = (round(fifo, 2), round(ma_cogs, 2),
+                         " + ".join(f"{q:g} × {c:.2f}" for q, c in layers if q > 0))
+        return out
+
+    seed_costing = costing_seed()
+    ws = wb.create_sheet("معاينة تكلفة")
+    headers = ["كود الصنف", "اسم الصنف", "الرصيد", "قيمة متاحة", "FIFO COGS", "FIFO مخزون", "فحص FIFO",
+               "متوسط COGS", "متوسط مخزون", "فحص متوسط", "فرق COGS", "طبقات FIFO المتبقية"]
+    setup(ws, "معاينة FIFO والمتوسط المتحرك", [14, 30, 13, 16, 16, 16, 13, 16, 16, 13, 14, 42])
+    note(ws, 2, "معاينة مقارنة فقط. قيم COGS الصفراء محسوبة من حركات SAMPLE عند البناء او تنقل من معاينة الويب لبياناتك، والمخزون والفحص معادلات. لا تغير تقييم اللوحة الاساسي.", len(headers))
+    for i, h in enumerate(headers, 1):
+        put(ws, 3, i, h)
+    style_header(ws, 3, len(headers))
+    for idx in range(ITEM_FIRST, ITEM_LAST + 1):
+        seed = ITEMS[idx - ITEM_FIRST] if idx - ITEM_FIRST < len(ITEMS) else None
+        fifo_cogs, moving_cogs, layers_text = seed_costing.get(seed[0], (None, None, "")) if seed else (None, None, "")
+        put(ws, idx, 1, f'=IF(أصناف!$A{idx}="","",أصناف!$A{idx})', fill=BLUE, align="center")
+        put(ws, idx, 2, f'=IF(أصناف!$A{idx}="","",أصناف!$B{idx})', fill=BLUE)
+        put(ws, idx, 3, f'=IF($A{idx}="","",مخزون!$G{idx})', fill=BLUE, fmt=QTY)
+        put(ws, idx, 4, f'=IF($A{idx}="","",ROUND(أصناف!$G{idx}*أصناف!$E{idx}+SUMIFS({G},{B},"شراء",{D},$A{idx},{Q},"مؤكدة"),2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 5, fifo_cogs, fill=YELLOW, fmt=MONEY)
+        put(ws, idx, 6, f'=IF($A{idx}="","",ROUND($D{idx}-$E{idx},2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 7, f'=IF($A{idx}="","",ROUND($E{idx}+$F{idx}-$D{idx},2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 8, moving_cogs, fill=YELLOW, fmt=MONEY)
+        put(ws, idx, 9, f'=IF($A{idx}="","",ROUND($D{idx}-$H{idx},2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 10, f'=IF($A{idx}="","",ROUND($H{idx}+$I{idx}-$D{idx},2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 11, f'=IF($A{idx}="","",ROUND($H{idx}-$E{idx},2))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 12, layers_text, fill=YELLOW)
+    ws.freeze_panes = "A4"
+    ws.auto_filter.ref = f"A3:L{ITEM_LAST}"
 
     # ---------------- فحوصات ----------------
     ws = wb.create_sheet("فحوصات")
@@ -354,6 +476,8 @@ def build(out_path: Path) -> Path:
         ("مجموع تقييم الأصناف − إجمالي قيمة المخزون",
          f"=SUM(مخزون!I{ITEM_FIRST}:I{ITEM_LAST})-لوحة!B12"),
         ("COGS: مجموع فواتير البيع − لوحة COGS", f"=SUM({P})-لوحة!B9"),
+        ("معاينة FIFO: COGS + مخزون − قيمة متاحة", f"=SUM(معاينة_تكلفة!G{ITEM_FIRST}:G{ITEM_LAST})".replace("معاينة_تكلفة", "'معاينة تكلفة'")),
+        ("معاينة متوسط: COGS + مخزون − قيمة متاحة", f"=SUM('معاينة تكلفة'!J{ITEM_FIRST}:J{ITEM_LAST})"),
     ]
     for j, (label, formula) in enumerate(checks):
         r = 4 + j
@@ -363,7 +487,7 @@ def build(out_path: Path) -> Path:
         ws.row_dimensions[r].height = 26
 
     wb.properties.creator = "Ahmed Ezzat Ahmed"
-    wb.properties.title = "TradeBooks v2 — Trading, Inventory & AR/AP (SAMPLE seed, real-use)"
+    wb.properties.title = "TradeBooks v3 — Trading, Inventory & AR/AP (SAMPLE seed, real-use)"
     wb.properties.description = "Fictional SAMPLE workbook: items, sales/purchase invoices, stock valuation, AR/AP aging, gross margin, reorder alerts, zero-difference checks."
     wb.active = wb["لوحة"]
     out_path.parent.mkdir(parents=True, exist_ok=True)
