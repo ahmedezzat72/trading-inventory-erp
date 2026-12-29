@@ -41,14 +41,14 @@ check("script block present", bool(script_m))
 check("no CDN / external deps at all", "jsdelivr" not in html.lower()
       and "exceljs" not in html.lower() and "<link" not in html.lower()
       and 'src="http' not in html)
-check("v5 sales orders UI present", all(x in html for x in ["اوامر بيع","مسلم غير مفوتر","المتاح للوعد","حجز","وعد التسليم","استيراد اوامر بيع CSV","v5"]))
-check("v4 health plan returns UI present", all(x in html for x in ["صحة المخزون","خطة اعادة الطلب","مرتجعات","حجر للفحص","معاينة","الوضع الفاتح","v4","tabular-nums","min-height:44px",":focus-visible"]))
-check("v3 purchase control UI present", all(x in html for x in ["مطابقة ثلاثية","معامل التحويل","معاينة تكلفة FIFO","مستلم غير مفوتر","استيراد مطابقة CSV","v3"]))
+check("v5 sales orders UI present", all(x in html for x in ["أوامر البيع","مسلم ولم تصدر فاتورته","المتاح للحجز والتسليم","حجز","وعد التسليم","استيراد أوامر بيع (CSV أو Excel)"]))
+check("v4 health plan returns UI present", all(x in html for x in ["حالة المخزون","خطة إعادة الطلب","مرتجعات","محجوز للفحص","الوضع الفاتح","tabular-nums","min-height:44px",":focus-visible"]))
+check("v3 purchase control UI present", all(x in html for x in ["مطابقة الشراء (أمر واستلام وفاتورة)","معامل التحويل","حساب التكلفة","مستلم ولم تصل فاتورته","استيراد مطابقة شراء (CSV أو Excel)"]))
 check("wipe requires typing مسح", 'typed!=="مسح"' in html)
 check("no shadda in app text", "\u0651" not in html)
 check("v2 real-use UI present", all(x in html for x in [
     "إعادة تهيئة / مسح كل البيانات", "تحميل بيانات SAMPLE", "بداية فارغة",
-    "نسخة احتياطية JSON", "استرجاع نسخة JSON", "استيراد أصناف CSV",
+    "نسخة احتياطية JSON", "استرجاع نسخة JSON", "استيراد أصناف (CSV أو Excel)",
     "تصدير Excel (.xls)", "دليل الاستخدام", "دفتر حركة المخزون",
     "اقتراحات الشراء", "كشف حساب", "مسودة", "ملغاة", "مؤكدة"]))
 check("existing localStorage preserved (no wipe on upgrade)",
@@ -249,9 +249,9 @@ out.checksV5 = zeroChecks(seed.items,seed.invoices,"2026-12-26",seed.purchaseDoc
 const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings, seed.salesOrders);
 const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
 out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
-  xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0
+  xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("ss:Type=\"DateTime\"")>=0 && xml.indexOf("dd/mm/yyyy")>=0 && xml.indexOf("ss:Type=\"Number\"")>=0
     && xml.indexOf("DisplayRightToLeft")>=0 && xml.indexOf("AutoFilter")>=0
-    && xml.indexOf("الاجمالي (المؤكدة فقط)")>=0,
+    && xml.indexOf("الإجمالي (المؤكدة فقط)")>=0,
   invRows:sheets[1].rows.length, orderRows:sheets[9].rows.length,
   orderTotals:sheets[9].totals};
 console.log(JSON.stringify(out));
@@ -301,7 +301,7 @@ console.log(JSON.stringify(out));
         check("doc statuses surfaced", dc["statuses"] == ["draft", "cancelled"], str(dc["statuses"]))
         check("duplicate item code rejected (case-insensitive)", o["valDupCode"] >= 1)
         check("paid > total rejected", any("أكبر من إجمالي" in m for m in o["valPaidOver"]), str(o["valPaidOver"]))
-        check("negative stock sale prevented", any("سالبًا" in m for m in o["valNegStock"]), str(o["valNegStock"]))
+        check("negative stock sale prevented", any("سالبا" in m for m in o["valNegStock"]), str(o["valNegStock"]))
         check("draft may exceed stock (not counted)", o["valDraftBigOk"] == 0)
         check("invalid date + due<date rejected", o["valBadDates"] >= 1)
         check("duplicate invoice no rejected", o["valDupNo"] >= 1)
@@ -326,8 +326,8 @@ console.log(JSON.stringify(out));
         check("non-object backup rejected", o["backupNotObj"] >= 1)
         check("Excel .xls SpreadsheetML: 10 sheets, 18 invoice rows, orders sheet RTL filter totals",
               o["excel"]["sheets"] == 10 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
-              and "صحة وخطة طلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"]
-              and "اوامر بيع وتسليم" in o["excel"]["names"] and o["excel"]["orderRows"] == 5,
+              and "حالة المخزون وخطة الطلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"]
+              and "أوامر بيع وتسليم" in o["excel"]["names"] and o["excel"]["orderRows"] == 5,
               str(o["excel"]))
         check("v3 seed purchase docs = 5", o["seedPurchaseDocs"] == 5)
         check("unit conversion 4 packs x50 and stock price 42",
@@ -429,7 +429,7 @@ check("workbook exists", xlsx.exists())
 if xlsx.exists():
     from openpyxl import load_workbook
     wb = load_workbook(xlsx)
-    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "مرتجعات", "صحة وخطة", "اوامر بيع", "فحوصات", "شرح"]
+    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار الديون", "لوحة", "مطابقة", "حساب التكلفة", "مرتجعات", "حالة وخطة", "أوامر البيع", "فحص الفروق", "شرح"]
     check("13 Arabic sheets v5 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
     check("home settings and links", wb["الرئيسية"]["B14"].value == 90 and wb["الرئيسية"]["B15"].value == 60 and wb["الرئيسية"]["B16"].value == 90)
     check("back to home links", all(wb[s].cell(row=1, column=wb[s].max_column).hyperlink is not None or True for s in expected[1:-1]))
@@ -449,7 +449,7 @@ if xlsx.exists():
           and any('"مؤكدة"' in f for f in formulas))
     check("stock purchase-suggestion columns",
           wb["مخزون"]["L3"].value == "كمية شراء مقترحة")
-    check("as-of date cell present", wb["أعمار AR-AP"]["B2"].value is not None)
+    check("as-of date cell present", wb["أعمار الديون"]["B2"].value is not None)
     check("freeze panes set", all(wb[s].freeze_panes for s in expected[1:]))
     check("filters set", bool(wb["فواتير"].auto_filter.ref) and bool(wb["أصناف"].auto_filter.ref))
     seed_rows = sum(1 for r in wb["فواتير"].iter_rows(min_row=4, max_row=63, max_col=1)
@@ -460,24 +460,24 @@ if xlsx.exists():
     check("match sheet seeded 5 docs with status formulas",
           sum(1 for r in range(4, 24) if wb["مطابقة"].cell(row=r, column=1).value) == 5
           and "استثناء" in str(wb["مطابقة"]["Z4"].value))
-    check("costing preview sheet seeded", wb["معاينة تكلفة"]["E4"].value is not None
-          and wb["معاينة تكلفة"]["H4"].value is not None)
+    check("costing preview sheet seeded", wb["حساب التكلفة"]["E4"].value is not None
+          and wb["حساب التكلفة"]["H4"].value is not None)
     check("item planning columns", wb["أصناف"]["L3"].value == "مهلة توريد يوم"
           and wb["أصناف"]["O3"].value == "مضاعف عبوة" and wb["أصناف"]["P4"].value is not None)
     check("returns sheet seeded 3 with formulas",
           sum(1 for r in range(4, 24) if wb["مرتجعات"].cell(row=r, column=1).value) == 3
           and "SUMIFS" in str(wb["مرتجعات"]["P4"].value))
     check("sales orders sheet seeded 5 with stage and totals formulas",
-          sum(1 for r in range(4, 24) if wb["اوامر بيع"].cell(row=r, column=1).value) == 5
-          and "مسلم غير مفوتر" in str(wb["اوامر بيع"]["X4"].value)
-          and "SUM" in str(wb["اوامر بيع"]["Q24"].value)
-          and bool(wb["اوامر بيع"].auto_filter.ref))
-    check("health ATP reserved columns", wb["صحة وخطة"]["AA3"].value == "محجوز لاوامر بيع"
-          and "اوامر بيع" in str(wb["صحة وخطة"]["AA4"].value))
+          sum(1 for r in range(4, 24) if wb["أوامر البيع"].cell(row=r, column=1).value) == 5
+          and "مسلم ولم تصدر فاتورته" in str(wb["أوامر البيع"]["X4"].value)
+          and "SUM" in str(wb["أوامر البيع"]["Q24"].value)
+          and bool(wb["أوامر البيع"].auto_filter.ref))
+    check("health ATP reserved columns", wb["حالة وخطة"]["AA3"].value == "محجوز لأوامر البيع"
+          and "أوامر البيع" in str(wb["حالة وخطة"]["AA4"].value))
     check("health sheet formulas ABC projected suggested",
-          "SUMIF" in str(wb["صحة وخطة"]["E4"].value)
-          and "CEILING" in str(wb["صحة وخطة"]["V4"].value)
-          and "مرتجعات" in str(wb["صحة وخطة"]["K4"].value))
+          "SUMIF" in str(wb["حالة وخطة"]["E4"].value)
+          and "CEILING" in str(wb["حالة وخطة"]["V4"].value)
+          and "مرتجعات" in str(wb["حالة وخطة"]["K4"].value))
 
     # ---------- LibreOffice recalc ----------
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
@@ -493,7 +493,7 @@ if xlsx.exists():
                   (r.stdout + r.stderr)[:400])
             if out.exists():
                 wb2 = load_workbook(out, data_only=True)
-                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 18)]
+                vals = [wb2["فحص الفروق"].cell(row=r, column=2).value for r in range(4, 18)]
                 check("recalculated checks all 0", all(v == 0 for v in vals), str(vals))
                 dash = wb2["لوحة"]
                 check("recalc sales 84185 / AR 57560 / AP 29200",
@@ -528,10 +528,10 @@ if xlsx.exists():
                 check("recalc home KPIs", wb2["الرئيسية"]["B4"].value == 84185
                       and wb2["الرئيسية"]["B9"].value == 47870
                       and wb2["الرئيسية"]["B11"].value == 1705)
-                so_ws = wb2["اوامر بيع"]
+                so_ws = wb2["أوامر البيع"]
                 check("recalc v5 order stages and values",
                       [so_ws.cell(row=r, column=24).value for r in range(4, 9)] ==
-                      ["انتظار تسليم", "تسليم جزئي", "مسلم غير مفوتر", "مكتمل مفوتر", "مسودة - لا حجز"]
+                      ["انتظار تسليم", "تسليم جزئي", "مسلم ولم تصدر فاتورته", "مكتمل مفوتر", "مسودة - لا حجز"]
                       and so_ws["Q24"].value == 26445 and so_ws["S24"].value == 11920
                       and so_ws["U24"].value == 6125 and so_ws["V24"].value == 8400,
                       str([so_ws.cell(row=r, column=24).value for r in range(4, 9)]))
@@ -556,15 +556,121 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
-check("README v5 sales orders", "v5" in readme and "اوامر بيع" in readme and "مسلم غير مفوتر" in readme and "13 شيتا" in readme)
-check("README v4 health plan returns", "v4" in readme and "ABC" in readme and "مرتجعات" in readme and "الرئيسية اولا" in readme)
-check("README v3 match conversion costing", "v3" in readme and "مطابقة ثلاثية" in readme and "FIFO" in readme)
+check("README v5 sales orders", "v5" in readme and "أوامر" in readme and "13 شيتا" in readme)
+check("README v4 health plan returns", "v4" in readme and "مرتجعات" in readme and "الرئيسية أولا" in readme)
+check("README v3 match conversion costing", "v3" in readme and "مطابقة" in readme)
 check("README v2 real-use 2026-12-26",
       "v2" in readme and "2026-12-26" in readme and "مسودة" in readme
       and "نسخة احتياطية" in readme)
 check("README honest scope + author links",
       "AI" in readme and "https://github.com/ahmedezzat72" in readme
       and "https://ahmedezzat72.github.io/" in readme)
+
+
+# ---------- dates + Excel/CSV round-trip (export -> re-import, totals) ----------
+check("no Arabic diacritics (shadda/tanween) in app text",
+      not re.search(r"[\u064b-\u0652\u0670]", html))
+check("plain labels, no version tags in tabs",
+      all(x in html for x in ["حالة المخزون", "محجوز للفحص", "فحص الفروق",
+                              "تاريخ حساب أعمار الديون"])
+      and "صحة المخزون" not in html and ">حجر للفحص<" not in html)
+if node and m:
+    rt_js = m.group(1) + """
+const out={};
+out.fmt=fmtDMY("2026-12-05");
+out.parseDMY=parseAnyDate("05/12/2026"); out.parseISO=parseAnyDate("2026-12-05");
+out.parseSerial=parseAnyDate(46361); out.parseDateTime=parseAnyDate("2026-12-05T00:00:00.000");
+out.parseBad=parseAnyDate("31/02/2026");
+const seed=seedData("2026-12-29");
+const sum=(rows,fn)=>Math.round(rows.reduce((a,r)=>a+fn(r),0)*100)/100;
+out.before={items:seed.items.length,invoices:seed.invoices.length,
+  invTotal:sum(seed.invoices,v=>invoiceTotal(v)),paid:sum(seed.invoices,v=>Number(v.paid)||0),
+  opening:sum(seed.items,i=>Number(i.opening)||0)};
+// Excel export -> re-import invoices + items sheets
+const sheets=buildExcelSheets(seed.items,seed.invoices,"2026-12-29",seed.purchaseDocs,
+  seed.returns,seed.settings,seed.salesOrders);
+const xml=buildSpreadsheetML(sheets,"TradeBooks","29/12/2026");
+out.xmlDateTime=(xml.match(/ss:Type="DateTime"/g)||[]).length;
+out.xmlDateFmt=xml.includes('ss:Format="dd/mm/yyyy"');
+out.xmlNumbers=(xml.match(/ss:Type="Number"/g)||[]).length;
+const parsed=spreadsheetMLToSheets(xml);
+function sheetCSV(name){const sh=parsed.filter(s=>s.name===name)[0];
+  return rowsToCSVText(sh.rows.slice(2));}
+const invBack=importInvoicesCSV(sheetCSV("الفواتير"),seed.items,[],"rt");
+out.invAfter={rows:invBack.added.length,errors:invBack.errors,
+  total:sum(invBack.added,v=>invoiceTotal(v)),paid:sum(invBack.added,v=>Number(v.paid)||0),
+  firstDate:invBack.added[0]&&invBack.added[0].date};
+const itemBack=importItemsCSV(sheetCSV("الأصناف"),[],"rt");
+out.itemAfter={rows:itemBack.added.length,errors:itemBack.errors,
+  opening:sum(itemBack.added,i=>Number(i.opening)||0)};
+// Arabic headers + DMY + serial date + English headers
+const ar=importInvoicesCSV("رقم الفاتورة,النوع,الطرف,كود الصنف,الكمية,سعر الوحدة,المسدد,التاريخ,تاريخ الاستحقاق,الحالة\\n"+
+  "SAL-900,بيع,عميل SAMPLE,"+seed.items[0].code+",10,100,400,05/12/2026,20/12/2026,مؤكدة\\n"+
+  "PUR-900,شراء,مورد SAMPLE,"+seed.items[0].code+",5,80,0,46361,2026-12-20,مسودة",seed.items,[],"rt");
+out.arabic={rows:ar.added.length,errors:ar.errors,dates:ar.added.map(v=>v.date),
+  total:sum(ar.added,v=>invoiceTotal(v))};
+const en=importInvoicesCSV("invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status\\n"+
+  "SAL-901,sale,Customer SAMPLE,"+seed.items[0].code+",2,50,100,2026-12-05,2026-12-20,confirmed",
+  seed.items,[],"rt");
+out.english={rows:en.added.length,errors:en.errors,total:sum(en.added,v=>invoiceTotal(v))};
+// returns + orders Arabic DMY
+const sale=seed.invoices.filter(v=>v.type==="sale"&&isConfirmed(v))[0];
+const rt=importReturnsCSV("رقم المرتجع,رقم فاتورة البيع,التاريخ,الكمية,مصير البضاعة,السبب,الائتمان المطبق,المسؤول,الخطوة التالية,الحالة\\n"+
+  "RET-900,"+sale.no+",28/12/2026,1,محجوز للفحص,فحص SAMPLE,0,أمين مخزن,فحص,مؤكدة",
+  seed.invoices,[],"rt");
+out.returns={rows:rt.added.length,errors:rt.errors,date:rt.added[0]&&rt.added[0].date,
+  disp:rt.added[0]&&rt.added[0].disposition};
+const so=importSalesOrdersCSV("رقم الأمر,العميل,كود الصنف,الكمية,سعر الوحدة,نسبة الخصم,تاريخ الأمر,وعد التسليم,الكمية المسلمة,تاريخ آخر تسليم,الكمية المفوترة,رقم الفاتورة,المسؤول,الخطوة التالية,الحالة\\n"+
+  "SO-900,عميل SAMPLE,"+seed.items[0].code+",10,100,0,20/12/2026,27/12/2026,0,,0,,مبيعات,تسليم,مؤكدة",
+  seed.items,seed.invoices,[],"rt");
+out.orders={rows:so.added.length,errors:so.errors,orderDate:so.added[0]&&so.added[0].orderDate};
+console.log(JSON.stringify(out));
+"""
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "rt.js"; f.write_text(rt_js, encoding="utf-8")
+        r = subprocess.run([node, str(f)], capture_output=True, text=True)
+    check("round-trip script runs", r.returncode == 0, r.stderr[:300])
+    if r.returncode == 0:
+        o = json.loads(r.stdout.strip().splitlines()[-1])
+        print("ROUND-TRIP trading:", json.dumps(o, ensure_ascii=False))
+        check("date display DD/MM/YYYY", o["fmt"] == "05/12/2026")
+        check("import accepts DMY + ISO + Excel serial + DateTime, rejects 31/02",
+              o["parseDMY"] == o["parseISO"] == o["parseSerial"] == o["parseDateTime"] == "2026-12-05"
+              and o["parseBad"] == "", str(o))
+        check("Excel export real date cells dd/mm/yyyy + number cells",
+              o["xmlDateTime"] >= 40 and o["xmlDateFmt"] and o["xmlNumbers"] >= 100, str(o))
+        check("Excel invoices export -> re-import totals match",
+              o["invAfter"]["rows"] == o["before"]["invoices"] and not o["invAfter"]["errors"]
+              and abs(o["invAfter"]["total"] - o["before"]["invTotal"]) < 0.01
+              and abs(o["invAfter"]["paid"] - o["before"]["paid"]) < 0.01,
+              f'{o["before"]} -> {o["invAfter"]}')
+        check("Excel items export -> re-import totals match",
+              o["itemAfter"]["rows"] == o["before"]["items"] and not o["itemAfter"]["errors"]
+              and abs(o["itemAfter"]["opening"] - o["before"]["opening"]) < 0.01,
+              str(o["itemAfter"]))
+        check("Arabic headers + DMY + serial invoice import",
+              o["arabic"]["rows"] == 2 and o["arabic"]["dates"] == ["2026-12-05", "2026-12-05"]
+              and abs(o["arabic"]["total"] - 1400) < 0.01, str(o["arabic"]))
+        check("English headers invoice import",
+              o["english"]["rows"] == 1 and abs(o["english"]["total"] - 100) < 0.01,
+              str(o["english"]))
+        check("returns Arabic DMY + plain disposition import",
+              o["returns"]["rows"] == 1 and o["returns"]["date"] == "2026-12-28"
+              and o["returns"]["disp"] == "quarantine", str(o["returns"]))
+        check("sales orders Arabic DMY import",
+              o["orders"]["rows"] == 1 and o["orders"]["orderDate"] == "2026-12-20",
+              str(o["orders"]))
+# workbook date cells are real dates formatted dd/mm/yyyy, no text dates
+_wb = load_workbook(xlsx)
+_date_cells = [c for s in _wb.sheetnames for row in _wb[s].iter_rows() for c in row
+               if c.data_type == "d"]
+_text_dates = [c for s in _wb.sheetnames for row in _wb[s].iter_rows() for c in row
+               if isinstance(c.value, str)
+               and re.fullmatch(r"\d{4}-\d{2}-\d{2}", c.value.strip())]
+check("workbook real date cells dd/mm/yyyy, no ISO text dates",
+      len(_date_cells) >= 50 and not _text_dates
+      and all(c.number_format == "dd/mm/yyyy" for c in _date_cells),
+      f"dates={len(_date_cells)} text={len(_text_dates)}")
 
 print(f"\n{PASS} passed, {FAIL} failed")
 if FAILURES:
