@@ -531,7 +531,7 @@ if xlsx.exists():
                 so_ws = wb2["أوامر البيع"]
                 check("recalc v5 order stages and values",
                       [so_ws.cell(row=r, column=24).value for r in range(4, 9)] ==
-                      ["انتظار تسليم", "تسليم جزئي", "مسلم ولم تصدر فاتورته", "مكتمل مفوتر", "مسودة - لا حجز"]
+                      ["انتظار تسليم", "تسليم جزئي", "مسلم ولم تصدر فاتورته", "مكتمل وتمت فوترته", "مسودة - لا حجز"]
                       and so_ws["Q24"].value == 26445 and so_ws["S24"].value == 11920
                       and so_ws["U24"].value == 6125 and so_ws["V24"].value == 8400,
                       str([so_ws.cell(row=r, column=24).value for r in range(4, 9)]))
@@ -556,7 +556,7 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
-check("README v5 sales orders", "v5" in readme and "أوامر" in readme and "13 شيتا" in readme)
+check("README v5 sales orders", "v5" in readme and "أوامر" in readme and "13 ورقة" in readme)
 check("README v4 health plan returns", "v4" in readme and "مرتجعات" in readme and "الرئيسية أولا" in readme)
 check("README v3 match conversion costing", "v3" in readme and "مطابقة" in readme)
 check("README v2 real-use 2026-12-26",
