@@ -270,7 +270,7 @@ html[data-theme="light"] nav.tabs button{background:rgba(255,255,255,.85)}
     <div class="box"><h3 style="margin-top:0">قيمة المخزون حسب التصنيف (جنيه)</h3><div class="bars" id="chartCat"></div></div>
     <div class="box"><h3 style="margin-top:0">تنبيهات إعادة الطلب</h3><div class="alert-list" id="alerts"></div></div>
   </div>
-  <div class="note" style="margin-top:16px"><b>افتراضات الحساب:</b> كمية المخزون = رصيد أول المدة + مشتريات − مبيعات لكل صنف. التقييم = الكمية × تكلفة الصنف الثابتة (لا يوجد متوسط متحرك أو FIFO في هذا النموذج). تكلفة البضاعة المباعة COGS = كمية المبيعات × تكلفة الصنف. الذمم المدينة = إجمالي فواتير البيع − المسدد، والدائنة = إجمالي فواتير الشراء − المسدد.</div>
+  <div class="note" style="margin-top:16px"><b>افتراضات الحساب:</b> كمية المخزون = رصيد أول المدة + مشتريات − مبيعات لكل صنف. التقييم الاساسي = الكمية × تكلفة الصنف الثابتة، وFIFO والمتوسط المتحرك معاينة مقارنة في تبويب مطابقة الشراء. تكلفة البضاعة المباعة COGS = كمية المبيعات × تكلفة الصنف. الذمم المدينة = إجمالي فواتير البيع − المسدد، والدائنة = إجمالي فواتير الشراء − المسدد.</div>
 </section>
 
 <section class="panel" id="tab-items" role="tabpanel" aria-label="الأصناف">
@@ -446,7 +446,7 @@ html[data-theme="light"] nav.tabs button{background:rgba(255,255,255,.85)}
     <button type="button" data-print-tab="aging">🖨 طباعة الأعمار</button>
   </div>
   <h3>اقتراحات الشراء للأصناف المنخفضة</h3>
-  <p class="sub">الكمية المقترحة ترفع الرصيد إلى ضعف حد إعادة الطلب، والتكلفة تقديرية بالتكلفة الثابتة، وآخر مورد من آخر فاتورة شراء مؤكدة.</p>
+  <p class="sub">من خطة v4: المتوقع مقابل نقطة طلب بمهلة وامان، والكمية مقربة لمضاعف العبوة، والتكلفة تقديرية بالتكلفة الثابتة، والمورد المفضل او اخر مورد.</p>
   <div class="tablewrap"><table id="suggestTable" aria-label="اقتراحات الشراء"></table></div>
   <h3>تقرير الهامش حسب الصنف</h3>
   <div class="tablewrap"><table id="marginTable" aria-label="هامش الربح حسب الصنف"></table></div>
@@ -485,7 +485,7 @@ html[data-theme="light"] nav.tabs button{background:rgba(255,255,255,.85)}
   </ol>
   <h3>٤) الاستيراد والتصدير والنسخ الاحتياطي</h3>
   <ul>
-    <li><b>استيراد أصناف CSV</b> بالأعمدة: <code>item_code,name,category,unit,cost,price,opening_qty,reorder_level</code> — الكود المكرر أو الناقص يُرفض ويظهر في تقرير الأخطاء برقم الصف.</li>
+    <li><b>استيراد أصناف CSV</b> بالأعمدة: <code>item_code,name,category,unit,cost,price,opening_qty,reorder_level,purchase_unit,conversion_factor,lead_days,safety_stock,max_stock,pack_size,preferred_supplier</code> — الكود المكرر أو الناقص يُرفض ويظهر في تقرير الأخطاء برقم الصف.</li>
     <li><b>استيراد فواتير CSV</b> بالأعمدة: <code>invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status</code> حيث type هي sale/purchase وstatus اختياري (confirmed/draft/cancelled). الصفوف السليمة تُستورد والخاطئة تُرفض بتقرير واضح — لا استيراد صامت ناقص.</li>
     <li><b>التصدير:</b> CSV للأصناف والفواتير والمخزون والأعمار، وملف Excel ‏(.xls) متعدد الشيتات بدون أي مكتبة خارجية.</li>
     <li><b>نسخة JSON:</b> نزلها أسبوعيًا وقبل أي مسح أو استرجاع. الاسترجاع يتحقق من البنية والأكواد والمراجع قبل الاستبدال، ويرفض الملف التالف دون لمس بياناتك.</li>
