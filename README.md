@@ -1,12 +1,22 @@
-# TradeBooks v4 — نظام التجارة والمخزون والذمم ⚖️ (استخدام حقيقي + SAMPLE اختياري)
+# TradeBooks v5 — نظام التجارة والمخزون والذمم واوامر البيع ⚖️ (استخدام حقيقي + SAMPLE اختياري)
 
 ![TradeBooks preview — illustration from SAMPLE values](preview.svg)
 
 > الصورة أعلاه **رسم توضيحي (illustration) مولد من قيم SAMPLE، وليست لقطة شاشة** من التطبيق.
 
-**وعد النظام:** شركة تجارية صغيرة ترى في شاشة واحدة: مبيعاتها ومشترياتها، مخزونها وقيمته بالتكلفة، ما لها عند العملاء (AR) وما عليها للموردين (AP) موزعة على فئات أعمار، وهامش ربحها الإجمالي، والأصناف التي تحتاج إعادة طلب — وكل رقم يتحرك مع الفلاتر، وفحوصات صفرية تثبت أن الفرق **0.00**.
+**وعد النظام:** شركة تجارية صغيرة ترى في شاشة واحدة: مبيعاتها ومشترياتها، مخزونها وقيمته بالتكلفة، ما لها عند العملاء (AR) وما عليها للموردين (AP) موزعة على فئات أعمار، وهامش ربحها الإجمالي، واوامر بيعها المحجوزة والمسلمة غير المفوترة، والأصناف التي تحتاج إعادة طلب — وكل رقم يتحرك مع الفلاتر، وفحوصات صفرية تثبت أن الفرق **0.00**.
 
 > ⚠️ **بيانات SAMPLE خيالية وموسومة بوضوح** — أسماء الأطراف والأصناف عامة، وليست بيانات أي شركة حقيقية. في v2 هي **اختيارية**: المستخدم الجديد يبدأ فارغًا، ومن لديه بيانات محفوظة في متصفحه تبقى كما هي دون مسح.
+
+## ما الجديد في v5 — اوامر بيع وتسليم جزئي وفوترة (2026-12-29)
+
+- **سير امر البيع كاملا:** مسودة لا تحجز، ثم مؤكد انتظار تسليم، تسليم جزئي، مسلم غير مفوتر، فوترة جزئية، ومكتمل مفوتر، وملغي لا يحجز. المرحلة مشتقة من الكميات لا تكتب يدويا، مع عميل وصنف وكمية وسعر وخصم % وتاريخ امر ووعد تسليم ومسلم وتاريخ اخر تسليم ومفوتر وفاتورة مرتبطة ومسؤول وخطوة تالية.
+- **حجز ومتاح للوعد ATP:** الامر المؤكد المفتوح يحجز كميته غير المسلمة من المتاح القابل للبيع (رصيد + مرتجع اعادة تخزين)، والمتوقع للوعد يضيف وارد اوامر شراء لم يستلم. السالب تنبيه وعد اكبر من المتاح. الحجز رقابي فقط.
+- **ترحيل بلا ازدواج:** الامر لا يضيف مبيعات ولا AR ولا يخصم مخزونا. فاتورة البيع المؤكدة في تبويب الفواتير هي التي ترحل المخزون والذمم مرة واحدة، ثم يربط رقمها بالامر. المفوتر لا يتجاوز المسلم، والمسلم لا يتجاوز المطلوب، ومجموع المفوتر على فاتورة واحدة من كل الاوامر لا يتجاوز كميتها، والفاتورة المرتبطة بيع مؤكد لنفس العميل والصنف.
+- **تقرير تنفيذ واعمار وعد:** مؤشرات اوامر مؤكدة ومفتوحة ومسلم غير مفوتر ومتاخر عن الوعد ونسبة تنفيذ وقيمة مفوترة واصناف ATP سالب، وجدول مرتب بالمتاخر اولا مع فئة عمر الوعد واجماليات، وجدول ATP لكل صنف، وفلتر مرحلة وطباعة.
+- **بيانات SAMPLE:** خمسة اوامر موسومة SAMPLE بمراحل انتظار وتسليم جزئي متاخر ومسلم غير مفوتر ومكتمل ومسودة. قيم المؤكدة 26,445 = مفتوح 11,920 + مسلم غير مفوتر 6,125 + مفوتر 8,400، ومحجوز 80 وحدة، وتنفيذ 61.90%. اجماليات المبيعات وAR وAP والمخزون الاساسية لم تتغير.
+- استيراد وتصدير اوامر بيع CSV بمعاينة واخطاء مرقمة، ونسخة JSON اصدار 5 تشمل الاوامر مع قبول وترحيل نسخ v2 وv3 وv4 وبيانات متصفح قديمة دون مسح، وتصدير Excel من الويب اصبح 10 شيتات مع شيت اوامر بيع واجماليات وفلاتر واتجاه RTL، وفحص صفري عاشر لقيم الاوامر.
+- مصنف Excel اصبح 13 شيتا: اضيف شيت **اوامر بيع** بمعادلات حية واجماليات وتحقق ادخال، وعمودا محجوز ومتاح للوعد في صحة وخطة، واربعة مؤشرات اوامر في لوحة، وفحص اوامر في فحوصات. الرئيسية اولا وشرح اخيرا كما هما.
 
 ## ما الجديد في v4 — صحة مخزون وخطة طلب ومرتجعات (2026-12-29)
 
@@ -66,11 +76,12 @@
 | 📈 التقارير | دفتر حركة مخزون، اقتراحات شراء، هامش حسب الصنف، كشف حساب طرف، طباعة تقرير محدد |
 | 📖 دليل الاستخدام | خطوات العمل الحقيقي وصيغ الاستيراد والنسخ الاحتياطي والحدود — داخل التطبيق |
 | 🩺 صحة وخطة ومرتجعات v4 | ABC وراكد وميت وخطة طلب بالمتوقع ومهلة وعبوة ومرتجع بحجر وائتمان |
-| ✅ الفحوصات الصفرية | 9 فحوصات مطابقة يجب أن تظهر 0.00 دائمًا |
+| 🚚 اوامر بيع وتسليم v5 | حجز ومتاح للوعد وتسليم جزئي ومسلم غير مفوتر وفوترة مرتبطة واعمار وعد |
+| ✅ الفحوصات الصفرية | 10 فحوصات مطابقة يجب أن تظهر 0.00 دائمًا |
 
 **فلاتر موحدة:** بحث، تصنيف، نوع فاتورة، طرف، حالة سداد، حالة مستند، نطاق تاريخ، وتاريخ أعمار — تحدث المؤشرات والرسوم والجداول معًا. كذلك: استيراد/تصدير CSV، Excel ‏(.xls)، نسخة JSON، طباعة، تحميل SAMPLE، ومسح بكتابة مسح ووضع فاتح وداكن ومعاينة استيراد قبل التأكيد.
 
-البيانات التجريبية: **10 أصناف و18 فاتورة** (10 بيع + 8 شراء) و5 مطابقات شراء و3 مرتجعات (اعادة تخزين وحجر وخردة)، بسداد جزئي وتواريخ استحقاق موزعة على كل فئات الأعمار. تواريخ البذرة نسبية ليوم الفتح حتى تبقى الأعمار حية دائمًا.
+البيانات التجريبية: **10 أصناف و18 فاتورة** (10 بيع + 8 شراء) و5 مطابقات شراء و3 مرتجعات (اعادة تخزين وحجر وخردة) و5 اوامر بيع (انتظار وجزئي ومسلم غير مفوتر ومكتمل ومسودة)، بسداد جزئي وتواريخ استحقاق موزعة على كل فئات الأعمار. تواريخ البذرة نسبية ليوم الفتح حتى تبقى الأعمار حية دائمًا.
 
 ## لقطات / معاينة
 
@@ -82,7 +93,7 @@
 
 **الويب:** افتح `index.html` في أي متصفح حديث. ستبدأ فارغًا: حمل SAMPLE للتجربة أو أدخل أصنافك مباشرة. جرب تغيير تاريخ «كما في»، وإضافة فاتورة مسودة ثم تأكيدها ومراقبة المخزون والهامش والفحوصات، وخذ نسخة JSON قبل أي مسح.
 
-**صيغ الاستيراد:** أصناف `item_code,name,category,unit,cost,price,opening_qty,reorder_level,purchase_unit,conversion_factor,lead_days,safety_stock,max_stock,pack_size,preferred_supplier` — فواتير `invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status` — مرتجعات `return_no,invoice_no,date,qty,disposition,reason,credit_applied,owner,next_action,status` حيث disposition هي restock او quarantine او scrap. كل استيراد بمعاينة واخطاء مرقمة قبل التأكيد.
+**صيغ الاستيراد:** أصناف `item_code,name,category,unit,cost,price,opening_qty,reorder_level,purchase_unit,conversion_factor,lead_days,safety_stock,max_stock,pack_size,preferred_supplier` — فواتير `invoice_no,type,party,item_code,qty,unit_price,paid,date,due_date,status` — مرتجعات `return_no,invoice_no,date,qty,disposition,reason,credit_applied,owner,next_action,status` حيث disposition هي restock او quarantine او scrap — اوامر بيع `order_no,customer,item_code,qty,unit_price,discount_pct,order_date,promised_date,delivered_qty,delivery_date,invoiced_qty,invoice_no,owner,next_action,status`. كل استيراد بمعاينة واخطاء مرقمة قبل التأكيد.
 
 **Excel:** افتح `trading-inventory-erp.xlsx` — لا ماكرو ولا روابط خارجية. **الأصفر = إدخال، الأزرق = معادلة.** لإعادة بناء الملف:
 
@@ -106,7 +117,7 @@ python3 tests/run_tests.py
 - **فئة العمر** من أيام التأخير عن الاستحقاق حتى تاريخ «كما في»: ≤0 غير مستحق، 1–30، 31–60، 61–90، >90. تُحتسب الأرصدة المتبقية فقط.
 - **تنبيه إعادة الطلب** عندما يكون الرصيد ≤ حد إعادة الطلب.
 - كل فاتورة مرتبطة بصنف واحد وطرف واحد؛ لفاتورة متعددة الأصناف أدخل سطرًا لكل صنف.
-- المسودة والملغاة لا تدخل في أي حساب؛ المؤكدة فقط. البيانات محلية في متصفح واحد — النسخة الاحتياطية JSON مسؤولية المستخدم.
+- المسودة والملغاة لا تدخل في أي حساب؛ المؤكدة فقط. امر البيع المؤكد يحجز المفتوح من المتاح للوعد فقط ولا يرحل مبيعات او مخزونا؛ فاتورة البيع المؤكدة ترحل مرة واحدة. البيانات محلية في متصفح واحد — النسخة الاحتياطية JSON مسؤولية المستخدم.
 
 ## شيتات المصنف (Excel)
 
@@ -121,7 +132,8 @@ python3 tests/run_tests.py
 | مطابقة | امر واستلام وفاتورة بتحويل وحدات وحالة وGRIR ومقترح سداد ومحجوب |
 | معاينة تكلفة | FIFO ومتوسط متحرك وطبقات وفحص صفر، مقارنة فقط |
 | مرتجعات | مرتجع مرتبط بفاتورة ومصير وائتمان مطبق وغير مطبق وقابل للارجاع |
-| صحة وخطة | ABC وحركة ومتاح ووارد ومتوقع ونقطة طلب ومقترح عبوة واولوية |
+| صحة وخطة | ABC وحركة ومتاح ووارد ومتوقع ونقطة طلب ومقترح عبوة واولوية ومحجوز ومتاح للوعد |
+| اوامر بيع | امر وحجز وتسليم جزئي ومسلم غير مفوتر وفوترة ومرحلة وتاخير واجماليات |
 | فحوصات | فروق صفرية يجب أن تكون 0.00 |
 | شرح | دليل الاستخدام والمنطق والحدود، اخر شيت |
 
@@ -136,7 +148,7 @@ python3 tests/run_tests.py
 5. مجموع فئات أعمار AR − إجمالي AR = **0.00**
 6. مجموع فئات أعمار AP − إجمالي AP = **0.00**
 
-وفي v4 فحوص ائتمان مرتجعات وABC ومتوقع ومتاح، وفي المصنف فحص COGS ايضا. الاختبارات الآلية تتحقق منها في منطق الويب وفي المصنف بعد إعادة حساب LibreOffice.
+وفي v4 فحوص ائتمان مرتجعات وABC ومتوقع ومتاح، وفي v5 فحص قيم اوامر البيع، وفي المصنف فحص COGS ايضا. الاختبارات الآلية تتحقق منها في منطق الويب وفي المصنف بعد إعادة حساب LibreOffice.
 
 ## النطاق الصادق — ما ليس هذا النظام
 
@@ -171,7 +183,7 @@ python3 tests/run_tests.py
 
 ## English summary
 
-**TradeBooks v4 (2026-12-29)** adds ABC inventory health from 365-day consumption value, slow and dead stock from last sale with editable thresholds, a projected-stock reorder plan using lead time, safety stock, maximum, pack multiple and preferred supplier, approximate annualised turnover, and a sales-return register linked to the original invoice with restock, quarantine or scrap disposition and applied or unapplied credit. Import preview before confirmation, type-to-wipe, light and dark mode, v3 data and v2 or v3 backup migration, JSON backup v4, health and returns CSV, 9-sheet web Excel export, and a 12-sheet companion workbook with Home first and guide last. Earlier **TradeBooks v3 (2026-12-27)** adds three-way PO, receipt and supplier-invoice matching with unit conversion, price tolerance, GRIR control amounts, held and payable-recommended values, plus FIFO and moving-average costing preview. The match register is a payment control only and does not double-post stock or AP. Earlier **TradeBooks v2 (2026-12-26)** is an Arabic-first (RTL) trading, inventory and receivables/payables system for real small-business use with an optional labelled SAMPLE dataset: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
+**TradeBooks v5 (2026-12-29)** adds a sales-order workflow: draft, awaiting delivery, partial delivery, delivered-not-invoiced, partial invoicing and completed stages derived from quantities, discount percentage, promised-date aging, reservation of open quantities against available-to-promise stock, and invoice linkage controls (invoiced never exceeds delivered or the linked confirmed sale invoice). Orders are a control register only and never double-post sales, AR or stock; the confirmed sale invoice posts once. Five labelled SAMPLE orders (confirmed value 26,445 = open 11,920 + delivered-not-invoiced 6,125 + invoiced 8,400), orders CSV import/export with preview, JSON backup v5 with v2-v4 migration, a 10-sheet web Excel export with an orders sheet, totals, filters and RTL, a tenth zero check, and a 13-sheet companion workbook. Earlier **TradeBooks v4 (2026-12-29)** adds ABC inventory health from 365-day consumption value, slow and dead stock from last sale with editable thresholds, a projected-stock reorder plan using lead time, safety stock, maximum, pack multiple and preferred supplier, approximate annualised turnover, and a sales-return register linked to the original invoice with restock, quarantine or scrap disposition and applied or unapplied credit. Import preview before confirmation, type-to-wipe, light and dark mode, v3 data and v2 or v3 backup migration, JSON backup v4, health and returns CSV, 9-sheet web Excel export, and a 12-sheet companion workbook with Home first and guide last. Earlier **TradeBooks v3 (2026-12-27)** adds three-way PO, receipt and supplier-invoice matching with unit conversion, price tolerance, GRIR control amounts, held and payable-recommended values, plus FIFO and moving-average costing preview. The match register is a payment control only and does not double-post stock or AP. Earlier **TradeBooks v2 (2026-12-26)** is an Arabic-first (RTL) trading, inventory and receivables/payables system for real small-business use with an optional labelled SAMPLE dataset: items, sales & purchase invoices with partial payments, stock movement and valuation at fixed item cost, AR/AP aging buckets (not due / 1–30 / 31–60 / 61–90 / 90+) against an editable as-of date, gross margin, and reorder alerts — with unified filters, CRUD, CSV import/export, print styles, localStorage, and a zero-difference checks panel that must read **0.00**.
 
 v2 adds: empty start (existing localStorage preserved), confirmed/draft/cancelled invoice statuses (only confirmed counts), strict validation (unique codes/numbers, paid ≤ total, no negative stock, valid dates), CSV import for items and invoices with per-row error reports, CSV exports, a no-CDN SpreadsheetML Excel (.xls) export, validated JSON backup/restore, stock ledger, low-stock purchase suggestions, per-item margin report, party statements, print-one-report, and an in-app Arabic usage guide. It ships as a zero-dependency single-file web app (`index.html`) plus a matching Arabic RTL Excel workbook with live `SUMIFS`/`COUNTIFS` formulas (yellow = input, blue = formula, no macros, no external links), generated by `build_workbook.py` and verified by `tests/run_tests.py`.
 

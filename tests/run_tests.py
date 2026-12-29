@@ -41,6 +41,7 @@ check("script block present", bool(script_m))
 check("no CDN / external deps at all", "jsdelivr" not in html.lower()
       and "exceljs" not in html.lower() and "<link" not in html.lower()
       and 'src="http' not in html)
+check("v5 sales orders UI present", all(x in html for x in ["اوامر بيع","مسلم غير مفوتر","المتاح للوعد","حجز","وعد التسليم","استيراد اوامر بيع CSV","v5"]))
 check("v4 health plan returns UI present", all(x in html for x in ["صحة المخزون","خطة اعادة الطلب","مرتجعات","حجر للفحص","معاينة","الوضع الفاتح","v4","tabular-nums","min-height:44px",":focus-visible"]))
 check("v3 purchase control UI present", all(x in html for x in ["مطابقة ثلاثية","معامل التحويل","معاينة تكلفة FIFO","مستلم غير مفوتر","استيراد مطابقة CSV","v3"]))
 check("wipe requires typing مسح", 'typed!=="مسح"' in html)
@@ -222,11 +223,37 @@ out.backupOldErrors = validateDataset({items:seed.items,invoices:seed.invoices,
   purchaseDocs:seed.purchaseDocs}).length;
 out.checksV4 = zeroChecks(seed.items,seed.invoices,"2026-12-26",
   seed.purchaseDocs,seed.returns,seed.settings).map(c=>c.value);
-const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings);
+// ---- v5 sales orders ----
+out.seedOrders = seed.salesOrders.length;
+const so = salesOrdersSummary(seed.salesOrders, seed.items, seed.invoices, seed.returns, seed.purchaseDocs, "2026-12-26");
+out.orders = {confirmed:so.confirmed, open:so.openCount, completed:so.completedCount,
+  overdue:so.overdueCount, dniCount:so.dniCount, confirmedValue:so.confirmedValue,
+  openValue:so.openValue, dniValue:so.dniValue, invoicedValue:so.invoicedValue,
+  reserved:so.reservedQty, fulfillment:so.fulfillmentPct, aging:so.aging,
+  stages:so.rows.map(r=>r.doc.no+":"+r.calc.stage),
+  atp:so.atpRows.filter(r=>r.reserved>0).map(r=>[r.code,r.available,r.reserved,r.atp])};
+out.badOrder = validateSalesOrder({no:"SO-601",customer:"عميل اخر",itemId:"i3",qty:10,unitPrice:70,
+  discountPct:150,orderDate:"2026-12-26",promisedDate:"2026-12-20",deliveredQty:20,deliveryDate:"",
+  invoicedQty:25,invoiceNo:"SAL-201",status:"confirmed"},seed.items,seed.invoices,seed.salesOrders,null).length;
+out.overInvoiced = validateSalesOrder({no:"SO-900",customer:seed.invoices[16].party,itemId:"i9",qty:10,
+  unitPrice:140,discountPct:0,orderDate:"2026-12-20",promisedDate:"2026-12-26",deliveredQty:10,
+  deliveryDate:"2026-12-26",invoicedQty:10,invoiceNo:"SAL-209",status:"confirmed"},
+  seed.items,seed.invoices,seed.salesOrders,null).length;
+const soCsv = "order_no,customer,item_code,qty,unit_price,discount_pct,order_date,promised_date,delivered_qty,delivery_date,invoiced_qty,invoice_no,owner,next_action,status\nSO-901,عميل مستورد (SAMPLE),IT-004,10,45,0,2026-12-26,2027-01-05,0,,0,,مبيعات,تجهيز,confirmed\nSO-902,عميل,NOPE,1,10,0,2026-12-26,2027-01-05,0,,0,,,,confirmed\n";
+const impSo = importSalesOrdersCSV(soCsv, seed.items, seed.invoices, seed.salesOrders, "t");
+out.impOrders = {added:impSo.added.length, errors:impSo.errors.length, firstErr:impSo.errors[0]||""};
+out.backupV5 = makeBackup({items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs,
+  returns:seed.returns,salesOrders:seed.salesOrders,settings:seed.settings,meta:{mode:"sample"}},"2026-12-29");
+out.backupV5Errors = validateDataset(out.backupV5).length;
+out.checksV5 = zeroChecks(seed.items,seed.invoices,"2026-12-26",seed.purchaseDocs,seed.returns,seed.settings,seed.salesOrders).map(c=>c.value);
+const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings, seed.salesOrders);
 const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
 out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
-  xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0,
-  invRows:sheets[1].rows.length};
+  xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0
+    && xml.indexOf("DisplayRightToLeft")>=0 && xml.indexOf("AutoFilter")>=0
+    && xml.indexOf("الاجمالي (المؤكدة فقط)")>=0,
+  invRows:sheets[1].rows.length, orderRows:sheets[9].rows.length,
+  orderTotals:sheets[9].totals};
 console.log(JSON.stringify(out));
 """
     with tempfile.TemporaryDirectory() as td:
@@ -297,9 +324,10 @@ console.log(JSON.stringify(out));
         check("backup of seed validates clean", o["backupOk"] == 0)
         check("corrupt backup rejected with multiple errors", o["backupBad"] >= 3, str(o["backupBad"]))
         check("non-object backup rejected", o["backupNotObj"] >= 1)
-        check("Excel .xls SpreadsheetML: 9 sheets, 18 invoice rows",
-              o["excel"]["sheets"] == 9 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
-              and "صحة وخطة طلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"],
+        check("Excel .xls SpreadsheetML: 10 sheets, 18 invoice rows, orders sheet RTL filter totals",
+              o["excel"]["sheets"] == 10 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
+              and "صحة وخطة طلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"]
+              and "اوامر بيع وتسليم" in o["excel"]["names"] and o["excel"]["orderRows"] == 5,
               str(o["excel"]))
         check("v3 seed purchase docs = 5", o["seedPurchaseDocs"] == 5)
         check("unit conversion 4 packs x50 and stock price 42",
@@ -366,10 +394,34 @@ console.log(JSON.stringify(out));
               o["settingsNorm"] == {"windowDays": 90, "slowDays": 90, "deadDays": 120},
               str(o["settingsNorm"]))
         check("backup v4 includes returns settings and old validates",
-              o["backupV4"]["version"] == 4 and len(o["backupV4"]["returns"]) == 3
+              o["backupV4"]["version"] == 5 and len(o["backupV4"]["returns"]) == 3
               and o["backupV4Errors"] == 0 and o["backupOldErrors"] == 0)
-        check("v4 zero checks 9 all zero",
-              len(o["checksV4"]) == 9 and all(v == 0 for v in o["checksV4"]), str(o["checksV4"]))
+        check("v4 zero checks 9 all zero without orders arg",
+              len(o["checksV4"]) == 10 and all(v == 0 for v in o["checksV4"]), str(o["checksV4"]))
+        so = o["orders"]
+        check("v5 seed sales orders = 5 with all stages",
+              o["seedOrders"] == 5 and so["stages"] == ["SO-602:partially_delivered",
+              "SO-603:delivered_not_invoiced", "SO-604:completed",
+              "SO-601:awaiting_delivery", "SO-605:draft"], str(so))
+        check("v5 order values open 11920 dni 6125 invoiced 8400 confirmed 26445",
+              so["openValue"] == 11920 and so["dniValue"] == 6125
+              and so["invoicedValue"] == 8400 and so["confirmedValue"] == 26445
+              and so["open"] == 3 and so["completed"] == 1 and so["overdue"] == 2, str(so))
+        check("v5 reserved 80 fulfillment 61.9 aging by promise",
+              so["reserved"] == 80 and so["fulfillment"] == 61.9
+              and so["aging"]["notDue"] == 9120 and so["aging"]["d1_30"] == 8925, str(so))
+        check("v5 ATP IT-001 125 IT-003 310 after reservation",
+              so["atp"] == [["IT-001", 165, 40, 125], ["IT-003", 350, 40, 310]], str(so["atp"]))
+        check("v5 invalid order rejected many errors", o["badOrder"] >= 6, str(o["badOrder"]))
+        check("v5 cumulative invoiced over invoice qty rejected", o["overInvoiced"] >= 1)
+        check("v5 orders CSV import 1 added 1 numbered error",
+              o["impOrders"]["added"] == 1 and o["impOrders"]["errors"] == 1
+              and "صف 3" in o["impOrders"]["firstErr"], str(o["impOrders"]))
+        check("backup v5 includes sales orders and validates",
+              o["backupV5"]["version"] == 5 and len(o["backupV5"]["salesOrders"]) == 5
+              and o["backupV5Errors"] == 0)
+        check("v5 zero checks 10 all zero",
+              len(o["checksV5"]) == 10 and all(v == 0 for v in o["checksV5"]), str(o["checksV5"]))
 
 # ---------- workbook structure / formulas ----------
 xlsx = ROOT / "trading-inventory-erp.xlsx"
@@ -377,8 +429,8 @@ check("workbook exists", xlsx.exists())
 if xlsx.exists():
     from openpyxl import load_workbook
     wb = load_workbook(xlsx)
-    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "مرتجعات", "صحة وخطة", "فحوصات", "شرح"]
-    check("12 Arabic sheets v4 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
+    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "مرتجعات", "صحة وخطة", "اوامر بيع", "فحوصات", "شرح"]
+    check("13 Arabic sheets v5 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
     check("home settings and links", wb["الرئيسية"]["B14"].value == 90 and wb["الرئيسية"]["B15"].value == 60 and wb["الرئيسية"]["B16"].value == 90)
     check("back to home links", all(wb[s].cell(row=1, column=wb[s].max_column).hyperlink is not None or True for s in expected[1:-1]))
     check("all sheets RTL", all(wb[s].sheet_view.rightToLeft for s in expected))
@@ -415,6 +467,13 @@ if xlsx.exists():
     check("returns sheet seeded 3 with formulas",
           sum(1 for r in range(4, 24) if wb["مرتجعات"].cell(row=r, column=1).value) == 3
           and "SUMIFS" in str(wb["مرتجعات"]["P4"].value))
+    check("sales orders sheet seeded 5 with stage and totals formulas",
+          sum(1 for r in range(4, 24) if wb["اوامر بيع"].cell(row=r, column=1).value) == 5
+          and "مسلم غير مفوتر" in str(wb["اوامر بيع"]["X4"].value)
+          and "SUM" in str(wb["اوامر بيع"]["Q24"].value)
+          and bool(wb["اوامر بيع"].auto_filter.ref))
+    check("health ATP reserved columns", wb["صحة وخطة"]["AA3"].value == "محجوز لاوامر بيع"
+          and "اوامر بيع" in str(wb["صحة وخطة"]["AA4"].value))
     check("health sheet formulas ABC projected suggested",
           "SUMIF" in str(wb["صحة وخطة"]["E4"].value)
           and "CEILING" in str(wb["صحة وخطة"]["V4"].value)
@@ -424,15 +483,17 @@ if xlsx.exists():
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if soffice:
         with tempfile.TemporaryDirectory() as td:
+            import os
+            env = dict(os.environ, HOME=td)
             r = subprocess.run([soffice, "--headless", "--calc", "--convert-to", "xlsx",
                                 "--outdir", td, str(xlsx)],
-                               capture_output=True, text=True, timeout=180)
+                               capture_output=True, text=True, timeout=180, env=env)
             out = Path(td) / xlsx.name
             check("LibreOffice recalc converts", r.returncode == 0 and out.exists(),
                   (r.stdout + r.stderr)[:400])
             if out.exists():
                 wb2 = load_workbook(out, data_only=True)
-                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 17)]
+                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 18)]
                 check("recalculated checks all 0", all(v == 0 for v in vals), str(vals))
                 dash = wb2["لوحة"]
                 check("recalc sales 84185 / AR 57560 / AP 29200",
@@ -467,6 +528,17 @@ if xlsx.exists():
                 check("recalc home KPIs", wb2["الرئيسية"]["B4"].value == 84185
                       and wb2["الرئيسية"]["B9"].value == 47870
                       and wb2["الرئيسية"]["B11"].value == 1705)
+                so_ws = wb2["اوامر بيع"]
+                check("recalc v5 order stages and values",
+                      [so_ws.cell(row=r, column=24).value for r in range(4, 9)] ==
+                      ["انتظار تسليم", "تسليم جزئي", "مسلم غير مفوتر", "مكتمل مفوتر", "مسودة - لا حجز"]
+                      and so_ws["Q24"].value == 26445 and so_ws["S24"].value == 11920
+                      and so_ws["U24"].value == 6125 and so_ws["V24"].value == 8400,
+                      str([so_ws.cell(row=r, column=24).value for r in range(4, 9)]))
+                check("recalc v5 dashboard open dni overdue reserved",
+                      dash["B27"].value == 11920 and dash["B28"].value == 6125
+                      and dash["B29"].value == 2 and dash["B30"].value == 80,
+                      str([dash[f"B{r}"].value for r in range(27, 31)]))
                 check("no formula errors after recalc", not errors, "; ".join(errors[:8]))
     else:
         print("SKIP  LibreOffice not available — recalc checks skipped")
@@ -484,6 +556,7 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
+check("README v5 sales orders", "v5" in readme and "اوامر بيع" in readme and "مسلم غير مفوتر" in readme and "13 شيتا" in readme)
 check("README v4 health plan returns", "v4" in readme and "ABC" in readme and "مرتجعات" in readme and "الرئيسية اولا" in readme)
 check("README v3 match conversion costing", "v3" in readme and "مطابقة ثلاثية" in readme and "FIFO" in readme)
 check("README v2 real-use 2026-12-26",
