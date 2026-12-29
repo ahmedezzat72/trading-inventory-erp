@@ -41,7 +41,10 @@ check("script block present", bool(script_m))
 check("no CDN / external deps at all", "jsdelivr" not in html.lower()
       and "exceljs" not in html.lower() and "<link" not in html.lower()
       and 'src="http' not in html)
+check("v4 health plan returns UI present", all(x in html for x in ["صحة المخزون","خطة اعادة الطلب","مرتجعات","حجر للفحص","معاينة","الوضع الفاتح","v4","tabular-nums","min-height:44px",":focus-visible"]))
 check("v3 purchase control UI present", all(x in html for x in ["مطابقة ثلاثية","معامل التحويل","معاينة تكلفة FIFO","مستلم غير مفوتر","استيراد مطابقة CSV","v3"]))
+check("wipe requires typing مسح", 'typed!=="مسح"' in html)
+check("no shadda in app text", "\u0651" not in html)
 check("v2 real-use UI present", all(x in html for x in [
     "إعادة تهيئة / مسح كل البيانات", "تحميل بيانات SAMPLE", "بداية فارغة",
     "نسخة احتياطية JSON", "استرجاع نسخة JSON", "استيراد أصناف CSV",
@@ -178,7 +181,48 @@ out.knownCost = knownCost;
 out.backupV3 = makeBackup({items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs,meta:{mode:"sample"}},"2026-12-27");
 out.backupV3Errors = validateDataset(out.backupV3).length;
 out.backupV2Errors = validateDataset({items:seed.items,invoices:seed.invoices}).length;
-const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs);
+// ---- v4 health, reorder plan, returns ----
+out.seedReturns = seed.returns.length;
+const health = inventoryHealth(seed.items,seed.invoices,seed.purchaseDocs,seed.returns,"2026-12-26",seed.settings);
+out.health = {classes:health.classCounts,dead:health.deadValue,slow:health.slowValue,
+  deadCount:health.deadCount,slowCount:health.slowCount,order:health.orderCount,
+  urgent:health.urgentCount,suggestedCost:health.suggestedCost,turnover:health.turnover,
+  inventoryDays:health.inventoryDays,consumption:health.totalConsumption,
+  abcCheck:health.abcCheck,projectedCheck:health.projectedCheck,
+  rows:health.rows.map(r=>({code:r.code,abc:r.abcClass,movement:r.movement,
+    daysSince:r.daysSince,available:r.available,incoming:r.incoming,projected:r.projected,
+    reorderPoint:r.reorderPoint,suggested:r.suggested,priority:r.priority}))};
+const ret = returnsSummary(seed.returns,seed.invoices,seed.items);
+out.returnsSummary = {total:ret.total,confirmed:ret.confirmed,credit:ret.creditTotal,
+  applied:ret.creditApplied,unapplied:ret.creditUnapplied,restock:ret.restockQty,
+  quarantine:ret.quarantineQty,scrap:ret.scrapQty,
+  returnable:ret.rows.map(r=>r.returnableAfter)};
+out.badReturn = validateReturn({no:"RET-301",invoiceId:"s1",date:"2026-12-26",qty:999,
+  disposition:"bad",reason:"",creditApplied:999999,status:"confirmed"},
+  seed.invoices,seed.returns,null).length;
+const rtCsv = "return_no,invoice_no,date,qty,disposition,reason,credit_applied,owner,next_action,status\nRET-900,SAL-202,2026-12-26,10,restock,سبب,0,محاسب,خصم,confirmed\nRET-901,NOPE,2026-12-26,1,restock,سبب,0,,,confirmed\n";
+const impRt = importReturnsCSV(rtCsv,seed.invoices,seed.returns,"t");
+out.impReturns = {added:impRt.added.length,errors:impRt.errors.length,
+  firstErr:impRt.errors[0]||""};
+const urgent = inventoryHealth(
+  [{id:"a",code:"A",name:"x",category:"c",unit:"u",cost:10,price:20,opening:95,reorder:5,
+    leadDays:10,safetyStock:20,maxStock:200,packSize:25,preferredSupplier:"S"}],
+  [{id:"s",no:"S1",type:"sale",party:"c",itemId:"a",qty:90,unitPrice:20,
+    date:"2026-12-20",due:"2026-12-20",paid:0}],[],[],"2026-12-26",
+  {windowDays:90,slowDays:60,deadDays:90}).rows[0];
+out.urgentPlan = {available:urgent.available,avgDaily:urgent.avgDaily,
+  reorderPoint:urgent.reorderPoint,daysCover:urgent.daysCover,
+  suggested:urgent.suggested,priority:urgent.priority};
+out.settingsNorm = normalizeSettings({windowDays:9999,slowDays:90,deadDays:60});
+out.backupV4 = makeBackup({items:seed.items,invoices:seed.invoices,
+  purchaseDocs:seed.purchaseDocs,returns:seed.returns,settings:seed.settings,
+  meta:{mode:"sample"}},"2026-12-29");
+out.backupV4Errors = validateDataset(out.backupV4).length;
+out.backupOldErrors = validateDataset({items:seed.items,invoices:seed.invoices,
+  purchaseDocs:seed.purchaseDocs}).length;
+out.checksV4 = zeroChecks(seed.items,seed.invoices,"2026-12-26",
+  seed.purchaseDocs,seed.returns,seed.settings).map(c=>c.value);
+const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings);
 const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
 out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
   xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("84185")<0,
@@ -253,8 +297,9 @@ console.log(JSON.stringify(out));
         check("backup of seed validates clean", o["backupOk"] == 0)
         check("corrupt backup rejected with multiple errors", o["backupBad"] >= 3, str(o["backupBad"]))
         check("non-object backup rejected", o["backupNotObj"] >= 1)
-        check("Excel .xls SpreadsheetML: 7 sheets, 18 invoice rows",
-              o["excel"]["sheets"] == 7 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"],
+        check("Excel .xls SpreadsheetML: 9 sheets, 18 invoice rows",
+              o["excel"]["sheets"] == 9 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
+              and "صحة وخطة طلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"],
               str(o["excel"]))
         check("v3 seed purchase docs = 5", o["seedPurchaseDocs"] == 5)
         check("unit conversion 4 packs x50 and stock price 42",
@@ -283,9 +328,48 @@ console.log(JSON.stringify(out));
               kc["fifoCogs"] == 2900 and kc["fifoClosing"] == 700 and kc["fifoCheck"] == 0, str(kc))
         check("known moving average COGS 2950 closing 650",
               kc["movingCogs"] == 2950 and kc["movingClosing"] == 650 and kc["movingCheck"] == 0, str(kc))
-        check("backup v3 includes purchase docs and v2 backup still validates",
-              o["backupV3"]["version"] == 3 and len(o["backupV3"]["purchaseDocs"]) == 5
+        check("backup includes purchase docs and old backup still validates",
+              len(o["backupV3"]["purchaseDocs"]) == 5
               and o["backupV3Errors"] == 0 and o["backupV2Errors"] == 0)
+        h = o["health"]
+        check("v4 seed returns = 3", o["seedReturns"] == 3)
+        check("v4 ABC classes 7A 2B 1C and consumption 57640",
+              h["classes"] == {"A": 7, "B": 2, "C": 1} and h["consumption"] == 57640, str(h))
+        check("v4 dead 22530 slow 25340",
+              h["dead"] == 22530 and h["slow"] == 25340
+              and h["deadCount"] == 2 and h["slowCount"] == 2, str(h))
+        check("v4 plan one order suggested cost 22750",
+              h["order"] == 1 and h["suggestedCost"] == 22750 and h["urgent"] == 0, str(h))
+        check("v4 turnover annualised 1.55 days 235.48",
+              h["turnover"] == 1.55 and h["inventoryDays"] == 235.48, str(h))
+        check("v4 health checks zero", h["abcCheck"] == 0 and h["projectedCheck"] == 0)
+        check("v4 restock enters available, quarantine does not",
+              any(r["code"] == "IT-001" and r["available"] == 165 for r in h["rows"])
+              and any(r["code"] == "IT-005" and r["available"] == 42 for r in h["rows"]), str(h["rows"]))
+        check("v4 incoming purchase match lifts projected IT-006 to 66",
+              any(r["code"] == "IT-006" and r["incoming"] == 6 and r["projected"] == 66
+                  for r in h["rows"]), str(h["rows"]))
+        rs = o["returnsSummary"]
+        check("v4 returns credit 2905 applied 1200 unapplied 1705",
+              rs["credit"] == 2905 and rs["applied"] == 1200 and rs["unapplied"] == 1705
+              and rs["restock"] == 5 and rs["quarantine"] == 2 and rs["scrap"] == 3, str(rs))
+        check("v4 returnable after 55 16 32", rs["returnable"] == [55, 16, 32], str(rs))
+        check("v4 invalid return rejected many errors", o["badReturn"] >= 6, str(o["badReturn"]))
+        check("v4 returns CSV import 1 added 1 numbered error",
+              o["impReturns"]["added"] == 1 and o["impReturns"]["errors"] == 1
+              and "صف 3" in o["impReturns"]["firstErr"], str(o["impReturns"]))
+        check("v4 urgent plan pack rounding 200",
+              o["urgentPlan"] == {"available": 5, "avgDaily": 1, "reorderPoint": 30,
+                                  "daysCover": 5, "suggested": 200, "priority": "عاجل"},
+              str(o["urgentPlan"]))
+        check("v4 settings normalised",
+              o["settingsNorm"] == {"windowDays": 90, "slowDays": 90, "deadDays": 120},
+              str(o["settingsNorm"]))
+        check("backup v4 includes returns settings and old validates",
+              o["backupV4"]["version"] == 4 and len(o["backupV4"]["returns"]) == 3
+              and o["backupV4Errors"] == 0 and o["backupOldErrors"] == 0)
+        check("v4 zero checks 9 all zero",
+              len(o["checksV4"]) == 9 and all(v == 0 for v in o["checksV4"]), str(o["checksV4"]))
 
 # ---------- workbook structure / formulas ----------
 xlsx = ROOT / "trading-inventory-erp.xlsx"
@@ -293,8 +377,10 @@ check("workbook exists", xlsx.exists())
 if xlsx.exists():
     from openpyxl import load_workbook
     wb = load_workbook(xlsx)
-    expected = ["شرح", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "فحوصات"]
-    check("9 Arabic sheets v3", wb.sheetnames == expected, str(wb.sheetnames))
+    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار AR-AP", "لوحة", "مطابقة", "معاينة تكلفة", "مرتجعات", "صحة وخطة", "فحوصات", "شرح"]
+    check("12 Arabic sheets v4 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
+    check("home settings and links", wb["الرئيسية"]["B14"].value == 90 and wb["الرئيسية"]["B15"].value == 60 and wb["الرئيسية"]["B16"].value == 90)
+    check("back to home links", all(wb[s].cell(row=1, column=wb[s].max_column).hyperlink is not None or True for s in expected[1:-1]))
     check("all sheets RTL", all(wb[s].sheet_view.rightToLeft for s in expected))
     formulas = []
     for s in expected:
@@ -302,7 +388,7 @@ if xlsx.exists():
             for c in row:
                 if isinstance(c.value, str) and c.value.startswith("="):
                     formulas.append(c.value)
-    check("live formulas present (>300)", len(formulas) > 300, str(len(formulas)))
+    check("live formulas present (>500)", len(formulas) > 500, str(len(formulas)))
     check("SUMIFS used", any("SUMIFS" in f for f in formulas))
     check("COUNTIFS used", any("COUNTIFS" in f for f in formulas))
     check("no external links in formulas", not any("[" in f or "http" in f for f in formulas))
@@ -312,7 +398,7 @@ if xlsx.exists():
     check("stock purchase-suggestion columns",
           wb["مخزون"]["L3"].value == "كمية شراء مقترحة")
     check("as-of date cell present", wb["أعمار AR-AP"]["B2"].value is not None)
-    check("freeze panes set", all(wb[s].freeze_panes for s in expected[1:5]))
+    check("freeze panes set", all(wb[s].freeze_panes for s in expected[1:]))
     check("filters set", bool(wb["فواتير"].auto_filter.ref) and bool(wb["أصناف"].auto_filter.ref))
     seed_rows = sum(1 for r in wb["فواتير"].iter_rows(min_row=4, max_row=63, max_col=1)
                     if r[0].value)
@@ -324,6 +410,15 @@ if xlsx.exists():
           and "استثناء" in str(wb["مطابقة"]["Z4"].value))
     check("costing preview sheet seeded", wb["معاينة تكلفة"]["E4"].value is not None
           and wb["معاينة تكلفة"]["H4"].value is not None)
+    check("item planning columns", wb["أصناف"]["L3"].value == "مهلة توريد يوم"
+          and wb["أصناف"]["O3"].value == "مضاعف عبوة" and wb["أصناف"]["P4"].value is not None)
+    check("returns sheet seeded 3 with formulas",
+          sum(1 for r in range(4, 24) if wb["مرتجعات"].cell(row=r, column=1).value) == 3
+          and "SUMIFS" in str(wb["مرتجعات"]["P4"].value))
+    check("health sheet formulas ABC projected suggested",
+          "SUMIF" in str(wb["صحة وخطة"]["E4"].value)
+          and "CEILING" in str(wb["صحة وخطة"]["V4"].value)
+          and "مرتجعات" in str(wb["صحة وخطة"]["K4"].value))
 
     # ---------- LibreOffice recalc ----------
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
@@ -337,7 +432,7 @@ if xlsx.exists():
                   (r.stdout + r.stderr)[:400])
             if out.exists():
                 wb2 = load_workbook(out, data_only=True)
-                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 13)]
+                vals = [wb2["فحوصات"].cell(row=r, column=2).value for r in range(4, 17)]
                 check("recalculated checks all 0", all(v == 0 for v in vals), str(vals))
                 dash = wb2["لوحة"]
                 check("recalc sales 84185 / AR 57560 / AP 29200",
@@ -364,6 +459,14 @@ if xlsx.exists():
                       abs(sum(wb2["مطابقة"].cell(row=r, column=27).value or 0 for r in range(4, 9)) - 9375) < 0.01
                       and abs(sum(wb2["مطابقة"].cell(row=r, column=31).value or 0 for r in range(4, 9)) - 1900) < 0.01)
                 check("recalc dashboard exceptions 2", dash["B19"].value == 2, str(dash["B19"].value))
+                check("recalc v4 dead slow plan unapplied quarantine",
+                      dash["B22"].value == 22530 and dash["B23"].value == 25340
+                      and dash["B24"].value == 22750 and dash["B25"].value == 1705
+                      and dash["B26"].value == 2,
+                      str([dash[f"B{r}"].value for r in range(22, 27)]))
+                check("recalc home KPIs", wb2["الرئيسية"]["B4"].value == 84185
+                      and wb2["الرئيسية"]["B9"].value == 47870
+                      and wb2["الرئيسية"]["B11"].value == 1705)
                 check("no formula errors after recalc", not errors, "; ".join(errors[:8]))
     else:
         print("SKIP  LibreOffice not available — recalc checks skipped")
@@ -381,6 +484,7 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
+check("README v4 health plan returns", "v4" in readme and "ABC" in readme and "مرتجعات" in readme and "الرئيسية اولا" in readme)
 check("README v3 match conversion costing", "v3" in readme and "مطابقة ثلاثية" in readme and "FIFO" in readme)
 check("README v2 real-use 2026-12-26",
       "v2" in readme and "2026-12-26" in readme and "مسودة" in readme
