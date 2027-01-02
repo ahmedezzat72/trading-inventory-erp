@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>TradeBooks v5 — نظام التجارة والمخزون والذمم وأوامر البيع والتسليم</title>
+<title>TradeBooks v6 — نظام التجارة والمخزون والذمم وحدود ائتمان العملاء</title>
 <meta name="description" content="نظام عربي للتجارة والمخزون وفواتير البيع والشراء وأعمار الذمم وهامش الربح وحالة المخزون وخطة إعادة الطلب والمرتجعات واوامر البيع والتسليم، مع بيانات SAMPLE اختيارية، حفظ محلي، استيراد وتصدير ونسخ احتياطي وتقارير.">
 <style>
 :root{
@@ -204,7 +204,7 @@ html[data-theme="dark"] input[type="date"],html[data-theme="dark"] input[type="m
     <div class="logo">
       <div class="mark" aria-hidden="true">⚖️</div>
       <div>
-        <h1>نظام التجارة والمخزون <span class="en">TradeBooks</span> <span class="badge">v5 · 29/12/2026</span> <span class="badge">SAMPLE اختياري</span></h1>
+        <h1>نظام التجارة والمخزون <span class="en">TradeBooks</span> <span class="badge">v6 · 02/01/2027</span> <span class="badge">SAMPLE اختياري</span></h1>
         <p class="tagline">أصناف وفواتير بيع وشراء وحركة مخزون وتقييم، وذمم مدينة ودائنة مصنفة حسب مدة التأخير، وهامش ربح إجمالي وتنبيهات إعادة طلب — كل الأرقام تتحدث معا من مصدر واحد، وفحوصات تتحقق من أن الفروق صفر.</p>
       </div>
     </div>
@@ -216,7 +216,7 @@ html[data-theme="dark"] input[type="date"],html[data-theme="dark"] input[type="m
     <span class="pill">استيراد/تصدير CSV وExcel ونسخة JSON</span>
     <span class="pill">مطابقة الشراء (أمر واستلام وفاتورة) وتحويل وحدات وحساب التكلفة بالوارد أولا والمتوسط المتحرك</span>
     <span class="pill"><b>v4</b> صحة مخزون ABC وراكد وخطة طلب بمهلة وحجم العبوة ومرتجعات محجوزة للفحص</span>
-    <span class="pill"><b>v5</b> أوامر بيع وتسليم جزئي ومسلم ولم تصدر فاتورته وحجز للكمية والمتاح الذي يمكن الوعد به للعملاء</span>
+    <span class="pill"><b>v6</b> حدود ائتمان عملاء: تعرض يشمل الفواتير وأوامر البيع غير المفوترة، متاح وحالة ومتأخر، وكشف حساب بفترة ورصيد جاري</span>
   </div>
 </header>
 
@@ -353,6 +353,27 @@ html[data-theme="dark"] input[type="date"],html[data-theme="dark"] input[type="m
     <div class="box"><h3 style="margin-top:0">ذمم مدينة — عملاء</h3><div class="bars" id="agingAR"></div></div>
     <div class="box"><h3 style="margin-top:0">ذمم دائنة — موردون</h3><div class="bars" id="agingAP"></div></div>
   </div>
+  <h3>حدود ائتمان العملاء والتعرض (v6)</h3>
+  <p class="sub">التعرض = رصيد فواتير البيع المؤكدة غير المسدد + قيمة أوامر البيع المؤكدة غير المفوترة (المفتوح والمسلم ولم تصدر فاتورته). غياب سياسة أو حد صفر يعني بلا حد. الحالة قريب من الحد عند 80% فأكثر، والمتأخر يظهر منفصلا لأن العميل قد يكون داخل الحد ومتأخرا في السداد. وضع المنع رقابي داخل هذا التطبيق فقط ولا يرحل أي قيد خارجي.</p>
+  <div class="kpis" id="creditKpis"></div>
+  <div class="actions no-print">
+    <button type="button" class="primary" id="btnAddCredit">＋ إضافة سياسة ائتمان</button>
+    <button type="button" id="btnExportCredit">⬇ حدود الائتمان CSV</button>
+    <button type="button" id="btnImportCredit">⬆ استيراد حدود ائتمان (CSV أو Excel)</button>
+    <input type="file" id="fileImportCredit" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden aria-label="ملف حدود ائتمان CSV أو Excel">
+  </div>
+  <form class="crud" id="creditForm" hidden aria-label="نموذج سياسة ائتمان عميل">
+    <input type="hidden" id="crId">
+    <div><label for="crParty">العميل</label><input id="crParty" required list="creditPartyList"><datalist id="creditPartyList"></datalist></div>
+    <div><label for="crLimit">حد الائتمان (جنيه، صفر = بلا حد)</label><input id="crLimit" type="number" min="0" step="0.01" required></div>
+    <div><label for="crDays">أيام ائتمان متفق عليها</label><input id="crDays" type="number" min="0" step="1" value="30" required></div>
+    <div><label for="crMode">عند التجاوز</label><select id="crMode"><option value="warn">تحذير ومتابعة</option><option value="block">منع رقابي واعتماد مسؤول</option></select></div>
+    <div><label for="crOwner">مسؤول الاعتماد</label><input id="crOwner"></div>
+    <div><label for="crNote">ملاحظة</label><input id="crNote"></div>
+    <div class="actions"><button type="submit" class="primary">حفظ السياسة</button><button type="button" id="btnCancelCredit">إلغاء</button></div>
+    <p class="sub" id="creditHint" role="status"></p>
+  </form>
+  <div class="tablewrap"><table id="creditTable" aria-label="حدود ائتمان العملاء والتعرض"></table></div>
   <h3>الفواتير المفتوحة مرتبة بالأقدم استحقاقا</h3>
   <div class="tablewrap"><table id="agingTable" aria-label="الفواتير المفتوحة"></table></div>
 </section>
@@ -514,7 +535,10 @@ html[data-theme="dark"] input[type="date"],html[data-theme="dark"] input[type="m
   <h3>كشف حساب عميل / مورد</h3>
   <div class="rep-controls no-print">
     <div><label for="stmtParty">الطرف</label><select id="stmtParty"><option value="">اختر طرفا…</option></select></div>
+    <div><label for="stmtFrom">كشف من تاريخ (اختياري)</label><input id="stmtFrom" type="date"></div>
+    <div><label for="stmtTo">كشف إلى تاريخ (اختياري)</label><input id="stmtTo" type="date"></div>
   </div>
+  <p class="sub">الكشف من الفواتير المؤكدة فقط: الرصيد الافتتاحي هو رصيد الحركات قبل تاريخ البداية، والرصيد الجاري بعد كل حركة، والرصيد الختمي يساوي الافتتاحي زائد حركة الفترة.</p>
   <div class="tablewrap"><table id="stmtTable" aria-label="كشف حساب طرف"></table></div>
 </section>
 
@@ -536,7 +560,8 @@ html[data-theme="dark"] input[type="date"],html[data-theme="dark"] input[type="m
   <ol>
     <li>راجع لوحة المؤشرات وتنبيهات إعادة الطلب، ثم «اقتراحات الشراء» في التقارير قبل طلب بضاعة.</li>
     <li>حدث مبلغ «المسدد» عند كل تحصيل أو سداد، وراجع أعمار الذمم بتاريخ حساب أعمار الديون لمتابعة المتأخر.</li>
-    <li>اطبع كشف حساب أي عميل أو مورد من التقارير، ودفتر حركة أي صنف عند وجود اختلاف في الجرد.</li>
+    <li>اطبع كشف حساب أي عميل أو مورد من التقارير (بفترة من والى ورصيد افتتاحي وجاري وختمي)، ودفتر حركة أي صنف عند وجود اختلاف في الجرد.</li>
+    <li><b>حدود ائتمان العملاء (v6):</b> من تبويب أعمار الذمم ضع لكل عميل حدا وأيام ائتمان ووضع تحذير أو منع رقابي ومسؤول اعتماد. التعرض يجمع رصيد الفواتير وأوامر البيع غير المفوترة، والمتأخر يظهر منفصلا عن الحد.</li>
     <li>تأكد أن فحوصات الفروق كلها 0.00؛ أي فرق يعني خطأ في الإدخال يجب تتبع سببه قبل الاعتماد على الأرقام.</li>
   </ol>
   <h3>٤) الاستيراد والتصدير والنسخ الاحتياطي</h3>
@@ -677,7 +702,7 @@ function computeState(items,invoices,asOfISO){
       .sort(function(a,b){return b.balance-a.balance;})
   };
 }
-function zeroChecks(items,invoices,asOfISO,purchaseDocs,returns,settings,salesOrders){
+function zeroChecks(items,invoices,asOfISO,purchaseDocs,returns,settings,salesOrders,creditPolicies){
   var st=computeState(items,invoices,asOfISO);
   var movement=0,valuation=0;
   Object.keys(st.stock).forEach(function(id){
@@ -701,7 +726,9 @@ function zeroChecks(items,invoices,asOfISO,purchaseDocs,returns,settings,salesOr
      value:inventoryHealth(items,invoices,purchaseDocs||[],returns||[],asOfISO,settings).projectedCheck},
     {key:"salesOrders",label:"أوامر بيع مؤكدة: مفتوح + مسلم ولم تصدر فاتورته + مفوتر − قيمة الأوامر",
      value:(function(){var so=salesOrdersSummary(salesOrders||[],items,invoices,returns||[],purchaseDocs||[],asOfISO);
-       return r2(so.openValue+so.dniValue+so.invoicedValue-so.confirmedValue);})()}
+       return r2(so.openValue+so.dniValue+so.invoicedValue-so.confirmedValue);})()},
+    {key:"creditExposure",label:"تعرض ائتمان العملاء − (رصيد فواتير + أوامر بيع غير مفوترة)",
+     value:creditExposure(creditPolicies||[],invoices,salesOrders||[],items,returns||[],purchaseDocs||[],asOfISO).check}
   ];
 }
 function seedData(todayISO){
@@ -762,7 +789,12 @@ function seedData(todayISO){
     {id:"so4",no:"SO-604",customer:"عميل و — مطبعة (SAMPLE)",itemId:"i9",qty:40,unitPrice:140,discountPct:0,orderDate:off(-7),promisedDate:off(-5),deliveredQty:40,deliveryDate:off(-5),invoicedQty:40,invoiceNo:"SAL-209",owner:"مبيعات",nextAction:"متابعة التحصيل من أعمار الذمم",status:"confirmed"},
     {id:"so5",no:"SO-605",customer:"عميل د — شركة لوجستية (SAMPLE)",itemId:"i6",qty:20,unitPrice:380,discountPct:0,orderDate:off(-1),promisedDate:off(10),deliveredQty:0,deliveryDate:"",invoicedQty:0,invoiceNo:"",owner:"مبيعات",nextAction:"انتظار اعتماد العميل قبل الحجز",status:"draft"}
   ];
-  return {items:items,invoices:invoices,purchaseDocs:purchaseDocs,returns:returns,salesOrders:salesOrders,settings:{windowDays:90,slowDays:60,deadDays:90}};
+  var creditPolicies=[
+    {id:"cr1",party:"عميل أ — شركة تجارية (SAMPLE)",limit:30000,creditDays:30,mode:"warn",owner:"محاسب عملاء",note:"عميل منتظم (SAMPLE)"},
+    {id:"cr2",party:"عميل ب — متجر تجزئة (SAMPLE)",limit:12000,creditDays:21,mode:"block",owner:"مدير مالي",note:"مراجعة قبل أي بيع آجل جديد (SAMPLE)"},
+    {id:"cr3",party:"عميل ج — مكتب خدمات (SAMPLE)",limit:15000,creditDays:45,mode:"warn",owner:"محاسب عملاء",note:"(SAMPLE)"}
+  ];
+  return {items:items,invoices:invoices,purchaseDocs:purchaseDocs,returns:returns,salesOrders:salesOrders,creditPolicies:creditPolicies,settings:{windowDays:90,slowDays:60,deadDays:90}};
 }
 
 /* ---- v2 real-use pure logic: validation, CSV, reports, backup, Excel ---- */
@@ -879,6 +911,18 @@ function validateDataset(data){
       });
     }
   }
+  if(data.creditPolicies!=null){
+    if(!Array.isArray(data.creditPolicies)) e.push("قائمة حدود الائتمان في النسخة الاحتياطية غير صالحة");
+    else {
+      var cids={};
+      data.creditPolicies.forEach(function(c,i){
+        if(!c||!c.id) e.push("سياسة ائتمان بلا رقم في الموضع "+(i+1));
+        else if(cids[c.id]) e.push("رقم سياسة ائتمان مكرر: "+c.id); else cids[c.id]=1;
+        validateCreditPolicy(c||{},data.creditPolicies,c&&c.id)
+          .forEach(function(m){e.push("سياسة ائتمان "+((c&&c.party)||i+1)+": "+m);});
+      });
+    }
+  }
   if(data.purchaseDocs!=null){
     if(!Array.isArray(data.purchaseDocs)) e.push("قائمة مطابقة الشراء في النسخة الاحتياطية غير صالحة");
     else {
@@ -894,10 +938,10 @@ function validateDataset(data){
   return e;
 }
 function makeBackup(state,isoDate){
-  return {app:"TradeBooks",version:5,exportedAt:isoDate,
+  return {app:"TradeBooks",version:6,exportedAt:isoDate,
     mode:(state.meta&&state.meta.mode)||"real",
     items:state.items,invoices:state.invoices,purchaseDocs:state.purchaseDocs||[],
-    returns:state.returns||[],salesOrders:state.salesOrders||[],
+    returns:state.returns||[],salesOrders:state.salesOrders||[],creditPolicies:state.creditPolicies||[],
     settings:normalizeSettings(state.settings)};
 }
 function parseCSVText(text){
@@ -934,6 +978,7 @@ var CSV_HEADER_ALIASES={
   paid:["paid","المسدد","المدفوع"],date:["date","التاريخ"],
   due_date:["due_date","تاريخ الاستحقاق","الاستحقاق"],due:["due"],
   status:["status","الحالة","حالة المستند"],record_type:["record_type","نوع السجل"],
+  customer:["customer","العميل"],credit_limit:["credit_limit","حد الائتمان","الحد"],credit_days:["credit_days","أيام الائتمان"],mode:["mode","عند التجاوز","الوضع"],owner:["owner","مسؤول الاعتماد","المسؤول"],note:["note","ملاحظة"],
   po_no:["po_no","أمر الشراء","رقم أمر الشراء"],supplier:["supplier","المورد"],
   ordered_qty:["ordered_qty","الكمية المطلوبة","كمية الأمر"],
   po_price:["po_price","سعر أمر الشراء","سعر الأمر"],
@@ -1077,14 +1122,92 @@ function marginReport(items,invoices){
       cogs:cogs,gross:gross,marginPct:revenue>0?r2(gross/revenue*100):0};
   }).sort(function(a,b){return b.gross-a.gross;});
 }
-function partyStatement(invoices,party,asOfISO){
-  var rows=(invoices||[]).filter(function(v){return v.party===party&&isConfirmed(v);})
-    .sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;})
-    .map(function(v){return {no:v.no,type:v.type,date:v.date,due:v.due,total:invoiceTotal(v),
-      paid:Number(v.paid)||0,balance:invoiceBalance(v),status:invoiceStatus(v,asOfISO)};});
+function partyStatement(invoices,party,asOfISO,fromISO,toISO){
+  var all=(invoices||[]).filter(function(v){return v.party===party&&isConfirmed(v);})
+    .sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.no<b.no?-1:1);});
+  var opening=r2(all.filter(function(v){return fromISO&&v.date<fromISO;})
+    .reduce(function(a,v){return a+invoiceBalance(v);},0));
+  var run=opening;
+  var rows=all.filter(function(v){return (!fromISO||v.date>=fromISO)&&(!toISO||v.date<=toISO);})
+    .map(function(v){var bal=invoiceBalance(v);run=r2(run+bal);
+      return {no:v.no,type:v.type,date:v.date,due:v.due,total:invoiceTotal(v),
+      paid:Number(v.paid)||0,balance:bal,running:run,status:invoiceStatus(v,asOfISO)};});
   var total=r2(rows.reduce(function(a,r){return a+r.total;},0));
   var paid=r2(rows.reduce(function(a,r){return a+r.paid;},0));
-  return {party:party,rows:rows,total:total,paid:paid,balance:r2(total-paid)};
+  var movement=r2(rows.reduce(function(a,r){return a+r.balance;},0));
+  return {party:party,rows:rows,total:total,paid:paid,balance:movement,
+    opening:opening,closing:r2(opening+movement),from:fromISO||"",to:toISO||""};
+}
+/* ---- v6 customer credit limits and exposure, original logic ---- */
+function validateCreditPolicy(rec,policies,selfId){
+  var e=[];
+  if(!String(rec.party||"").trim()) e.push("العميل مطلوب");
+  if(isNaN(num(rec.limit))||num(rec.limit)<0) e.push("حد الائتمان يجب أن يكون صفرا أو أكثر");
+  if(isNaN(num(rec.creditDays))||num(rec.creditDays)<0||num(rec.creditDays)>365) e.push("أيام الائتمان بين صفر و365");
+  if(rec.mode!=="warn"&&rec.mode!=="block") e.push("وضع التجاوز يجب أن يكون تحذيرا أو منعا رقابيا");
+  var party=String(rec.party||"").trim().toLowerCase();
+  if(party&&(policies||[]).some(function(x){return x.id!==selfId&&String(x.party).trim().toLowerCase()===party;}))
+    e.push("توجد سياسة ائتمان لهذا العميل بالفعل: "+rec.party);
+  return e;
+}
+function creditExposure(policies,invoices,salesOrders,items,returns,purchaseDocs,asOfISO){
+  var byParty={};
+  function slot(party){
+    if(!byParty[party]) byParty[party]={party:party,policy:null,invoiceBalance:0,overdue:0,
+      oldestDue:"",openOrderValue:0,exposure:0,limit:0,available:null,usedPct:null,
+      status:"nolimit",statusLabel:"بلا حد"};
+    return byParty[party];
+  }
+  (policies||[]).forEach(function(p){var s=slot(p.party);s.policy=p;s.limit=r2(num(p.limit)||0);});
+  (invoices||[]).forEach(function(v){
+    if(v.type!=="sale"||!isConfirmed(v)) return;
+    var bal=invoiceBalance(v); if(bal<=0.004) return;
+    var s=slot(v.party); s.invoiceBalance=r2(s.invoiceBalance+bal);
+    if(v.due&&asOfISO&&v.due<asOfISO) s.overdue=r2(s.overdue+bal);
+    if(v.due&&(!s.oldestDue||v.due<s.oldestDue)) s.oldestDue=v.due;
+  });
+  var so=salesOrdersSummary(salesOrders||[],items||[],invoices||[],returns||[],purchaseDocs||[],asOfISO);
+  so.rows.forEach(function(r){
+    if(r.calc.status!=="confirmed") return;
+    var v=r2(r.calc.openValue+r.calc.dniValue); if(v<=0.004) return;
+    var s=slot(r.doc.customer); s.openOrderValue=r2(s.openOrderValue+v);
+  });
+  var rows=Object.keys(byParty).map(function(k){
+    var s=byParty[k];
+    s.exposure=r2(s.invoiceBalance+s.openOrderValue);
+    if(s.limit>0){
+      s.available=r2(s.limit-s.exposure);
+      s.usedPct=r2(s.exposure/s.limit*100);
+      if(s.exposure>s.limit+0.004){s.status="over";s.statusLabel="متجاوز الحد";}
+      else if(s.usedPct>=80){s.status="near";s.statusLabel="قريب من الحد";}
+      else {s.status="ok";s.statusLabel="داخل الحد";}
+    }
+    return s;
+  }).sort(function(a,b){
+    var rank={over:0,near:1,ok:2,nolimit:3};
+    return (rank[a.status]-rank[b.status])||(b.exposure-a.exposure);});
+  function sum(fn){return r2(rows.reduce(function(a,r){return a+fn(r);},0));}
+  return {rows:rows,totalExposure:sum(function(r){return r.exposure;}),
+    totalInvoiceBalance:sum(function(r){return r.invoiceBalance;}),
+    totalOpenOrderValue:sum(function(r){return r.openOrderValue;}),
+    totalOverdue:sum(function(r){return r.overdue;}),
+    overCount:rows.filter(function(r){return r.status==="over";}).length,
+    nearCount:rows.filter(function(r){return r.status==="near";}).length,
+    noLimitCount:rows.filter(function(r){return r.status==="nolimit"&&r.exposure>0.004;}).length,
+    check:r2(sum(function(r){return r.exposure;})-sum(function(r){return r.invoiceBalance;})-sum(function(r){return r.openOrderValue;}))};
+}
+function importCreditPoliciesCSV(text,policies,idPrefix){
+  var parsed=csvObjects(text),added=[],errors=parsed.errors.slice(),pool=(policies||[]).slice();
+  parsed.rows.forEach(function(r){
+    var rec={id:(idPrefix||"crimp")+"-"+r.__row,party:r.party||r.customer||"",
+      limit:num(r.credit_limit),creditDays:num(r.credit_days),
+      mode:(r.mode==="block"||r.mode==="منع رقابي واعتماد مسؤول"||r.mode==="منع")?"block":"warn",
+      owner:r.owner||"",note:r.note||""};
+    var errs=validateCreditPolicy(rec,pool,rec.id);
+    if(errs.length) errors.push("صف "+r.__row+": "+errs.join("؛ "));
+    else {added.push(rec);pool.push(rec);}
+  });
+  return {added:added,errors:errors};
 }
 
 /* ---- v3 purchase control and costing preview, original logic ---- */
@@ -1688,7 +1811,7 @@ function rowsToCSVText(rows){
   }).join("\n");
 }
 
-function buildExcelSheets(items,invoices,asOfISO,purchaseDocs,returns,settings,salesOrders){
+function buildExcelSheets(items,invoices,asOfISO,purchaseDocs,returns,settings,salesOrders,creditPolicies){
   var st=computeState(items,invoices,asOfISO);
   var itemRows=(items||[]).map(function(it){var s=st.stock[it.id]||{qty:0,value:0};
     return [it.code,it.name,it.category,it.unit,it.purchaseUnit||it.unit,itemConversion(it),it.cost,r2((Number(it.cost)||0)*itemConversion(it)),it.price,it.opening,it.reorder,s.qty,s.value];});
@@ -1722,6 +1845,8 @@ function buildExcelSheets(items,invoices,asOfISO,purchaseDocs,returns,settings,s
       c.value,d.orderDate,d.promisedDate,d.deliveredQty,d.deliveryDate||"",d.invoicedQty,d.invoiceNo||"",
       c.openQty,c.openValue,c.dniQty,c.dniValue,c.invoicedValue,c.fulfillmentPct,c.stageLabel,
       c.daysLate,BUCKET_LABELS[c.agingBucket],c.reservedQty,c.status,d.owner||"",d.nextAction||""];});
+  var credit=creditExposure(creditPolicies||[],invoices,salesOrders||[],items,returns||[],purchaseDocs||[],asOfISO);
+  var creditRows=credit.rows.map(function(r){return [r.party,r.limit||0,r.policy?r.policy.creditDays:"",r.policy?(r.policy.mode==="block"?"منع رقابي":"تحذير"):"بلا سياسة",r.invoiceBalance,r.openOrderValue,r.exposure,r.available==null?"":r.available,r.usedPct==null?"":r.usedPct,r.overdue,r.oldestDue||"",r.statusLabel,r.policy?r.policy.owner||"":"",r.policy?r.policy.note||"":""];});
   var marginRows=marginReport(items,invoices).map(function(m){
     return [m.code,m.name,m.soldQty,m.revenue,m.cogs,m.gross,m.marginPct];});
   return [
@@ -1734,6 +1859,7 @@ function buildExcelSheets(items,invoices,asOfISO,purchaseDocs,returns,settings,s
     {name:"حالة المخزون وخطة الطلب",headers:["الكود","الصنف","تصنيف الأهمية","نسبة من الاستهلاك %","النسبة التراكمية %","استهلاك آخر 365 يوما","المباع آخر 365 يوما","آخر بيع","أيام بلا بيع","الحركة","متاح","محجوز من المرتجعات","كمية أوامر شراء لم تستلم بعد","متوقع","متوسط يومي","أيام تغطية","مهلة التوريد بالأيام","مخزون الأمان","نقطة إعادة الطلب","الكمية المستهدفة","حجم العبوة","الكمية المقترحة للطلب","تكلفة مقترحة","المورد","الأولوية","الإجراء"],rows:healthRows},
     {name:"مرتجعات بيع",headers:["رقم المرتجع","فاتورة أصلية","كود الصنف","العميل","التاريخ","الكمية","المصير","السبب","مبلغ يخصم من الرصيد","مطبق","غير مطبق","المتبقي القابل للإرجاع","الحالة","المسؤول","الخطوة التالية"],rows:returnRows},
     {name:"حساب التكلفة",headers:["الكود","الصنف","الوحدة","أول المدة","مشتريات","مبيعات","الرصيد","قيمة متاحة","تكلفة المباع (الوارد أولا)","مخزون آخر المدة (الوارد أولا)","فحص التكلفة (الوارد أولا)","تكلفة المباع (المتوسط)","مخزون آخر المدة (المتوسط)","فحص متوسط","فرق تكلفة المباع","طبقات المخزون المتبقية","عجز حركة"],rows:costingRows},
+    {name:"حدود ائتمان العملاء",headers:["العميل","حد الائتمان","أيام الائتمان","عند التجاوز","رصيد فواتير","أوامر بيع غير مفوترة","التعرض","المتاح","المستخدم %","متأخر","أقدم استحقاق مفتوح","الحالة","مسؤول الاعتماد","ملاحظة"],rows:creditRows},
     {name:"أوامر بيع وتسليم",headers:["رقم الأمر","العميل","كود الصنف","الصنف","كمية مطلوبة","سعر وحدة","خصم %","سعر صافي","قيمة الأمر المؤكد","تاريخ الأمر","وعد التسليم","مسلم","تاريخ آخر تسليم","مفوتر","فاتورة مرتبطة","الكمية المفتوحة","القيمة المفتوحة","مسلم ولم تصدر فاتورته كمية","قيمة مسلم ولم تصدر فاتورته","قيمة مفوترة","نسبة التنفيذ %","المرحلة","أيام تأخير","فئة تأخير التسليم","محجوز","حالة المستند","المسؤول","الخطوة التالية"],rows:orderRows,
      totals:["الإجمالي (المؤكدة فقط)","","","",soSummary.orderedQty,"","","",soSummary.confirmedValue,"","",soSummary.deliveredQty,"","","",
        r2(soSummary.rows.reduce(function(a,r){return a+r.calc.openQty;},0)),soSummary.openValue,
@@ -1792,21 +1918,22 @@ try{
   if(saved){
     state=JSON.parse(saved); /* preserve existing users' data — never wiped by upgrade */
     if(!state||!Array.isArray(state.items)||!Array.isArray(state.invoices))
-      state={items:[],invoices:[],meta:{mode:"empty",version:5}};
+      state={items:[],invoices:[],meta:{mode:"empty",version:6}};
   }else{
-    state={items:[],invoices:[],meta:{mode:"empty",version:5}}; /* new user: empty start, SAMPLE optional */
+    state={items:[],invoices:[],meta:{mode:"empty",version:6}}; /* new user: empty start, SAMPLE optional */
   }
-}catch(e){ state={items:[],invoices:[],meta:{mode:"empty",version:5}}; }
+}catch(e){ state={items:[],invoices:[],meta:{mode:"empty",version:6}}; }
 if(!state.meta){
   var looksSample=state.invoices.some(function(i){return String(i.party).indexOf("SAMPLE")>=0;});
-  state.meta={mode:state.items.length||state.invoices.length?(looksSample?"sample":"real"):"empty",version:5};
+  state.meta={mode:state.items.length||state.invoices.length?(looksSample?"sample":"real"):"empty",version:6};
 }
 if(!Array.isArray(state.purchaseDocs)) state.purchaseDocs=[];
 if(!Array.isArray(state.returns)) state.returns=[];
-if(!Array.isArray(state.salesOrders)) state.salesOrders=[]; /* v5 migration: old saved data gains empty orders, nothing wiped */
+if(!Array.isArray(state.salesOrders)) state.salesOrders=[];
+if(!Array.isArray(state.creditPolicies)) state.creditPolicies=[]; /* v6 migration: old saved data gains empty credit policies, nothing wiped */
 state.settings=normalizeSettings(state.settings);
 state.items.forEach(normalizeItem);
-if(state.meta) state.meta.version=5;
+if(state.meta) state.meta.version=6;
 function save(){ try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){} }
 var $=function(id){return document.getElementById(id);};
 var fmt=function(n){return Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});};
@@ -2008,15 +2135,37 @@ function render(){
   $("ledgerTable").innerHTML="<thead><tr><th>الكود</th><th>الصنف</th><th>التاريخ</th><th>المرجع</th><th>الطرف</th><th>الحركة</th><th class='num'>وارد</th><th class='num'>صادر</th><th class='num'>الرصيد الجاري</th></tr></thead><tbody>"+
     (ledger.length?ledger.map(function(r){return "<tr><td>"+esc(r.code)+"</td><td>"+esc(r.name)+"</td><td>"+esc(r.date?fmtDMY(r.date):"—")+"</td><td>"+esc(r.ref)+"</td><td>"+esc(r.party||"—")+"</td><td>"+(r.type==="opening"?"أول مدة":r.type==="purchase"?"شراء":"بيع")+"</td><td class='num'>"+(r.inQty||"—")+"</td><td class='num'>"+(r.outQty||"—")+"</td><td class='num'><b>"+r.balance+"</b></td></tr>";}).join("")
     :'<tr><td colspan="9" class="empty">لا توجد حركات بعد</td></tr>')+"</tbody>";
+  /* v6 credit limits render */
+  var credit=creditExposure(state.creditPolicies||[],state.invoices,state.salesOrders||[],state.items,state.returns||[],state.purchaseDocs||[],f.asOf);
+  $("creditKpis").innerHTML=[
+    ["تعرض العملاء الكلي",fmt(credit.totalExposure)+" ج","فواتير "+fmt(credit.totalInvoiceBalance)+" + أوامر غير مفوترة "+fmt(credit.totalOpenOrderValue),""],
+    ["متجاوزون الحد",String(credit.overCount),"يحتاجون اعتماد مسؤول أو تحصيل قبل بيع آجل جديد",credit.overCount?"bad":""],
+    ["قريبون من الحد",String(credit.nearCount),"80% فأكثر من الحد",credit.nearCount?"warn":""],
+    ["بلا حد ولهم تعرض",String(credit.noLimitCount),"ضع سياسة أو اتركهم بلا حد عن قصد",credit.noLimitCount?"warn":""],
+    ["متأخر عن الاستحقاق",fmt(credit.totalOverdue)+" ج","منفصل عن الحد: داخل الحد لا يعني منتظما",credit.totalOverdue>0?"warn":""]
+  ].map(function(k){return '<div class="kpi '+k[3]+'"><div class="t">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>';}).join("");
+  $("creditPartyList").innerHTML=Array.from(new Set(state.invoices.filter(function(v){return v.type==="sale";}).map(function(v){return v.party;}))).map(function(pn){return '<option value="'+esc(pn)+'">';}).join("");
+  $("creditTable").innerHTML="<thead><tr><th>العميل</th><th class='num'>الحد</th><th class='num'>رصيد فواتير</th><th class='num'>أوامر غير مفوترة</th><th class='num'>التعرض</th><th class='num'>المتاح</th><th class='num'>المستخدم %</th><th class='num'>متأخر</th><th>أقدم استحقاق</th><th>الحالة</th><th>مسؤول وملاحظة</th><th class='no-print'>إجراءات</th></tr></thead><tbody>"+
+    (credit.rows.length?credit.rows.map(function(r){
+      return "<tr><td><b>"+esc(r.party)+"</b>"+(r.policy?"<br><span class='sub'>"+r.policy.creditDays+" يوم ائتمان · "+(r.policy.mode==="block"?"منع رقابي":"تحذير")+"</span>":"<br><span class='sub'>بلا سياسة</span>")+"</td>"+
+      "<td class='num'>"+(r.limit>0?fmt(r.limit):"بلا حد")+"</td><td class='num'>"+fmt(r.invoiceBalance)+"</td><td class='num'>"+fmt(r.openOrderValue)+"</td>"+
+      "<td class='num'><b>"+fmt(r.exposure)+"</b></td><td class='num'>"+(r.available==null?"—":fmt(r.available))+"</td>"+
+      "<td class='num'>"+(r.usedPct==null?"—":r.usedPct.toFixed(1)+"%")+"</td><td class='num'>"+fmt(r.overdue)+"</td>"+
+      "<td>"+(r.oldestDue?esc(fmtDMY(r.oldestDue)):"—")+"</td>"+
+      "<td><span class='chip "+(r.status==="over"?"overdue":r.status==="near"?"partial":r.status==="ok"?"paid":"")+"'>"+esc(r.statusLabel)+"</span></td>"+
+      "<td>"+esc(r.policy?(r.policy.owner||"—"):"—")+"<br><span class='sub'>"+esc(r.policy?(r.policy.note||""):"")+"</span></td>"+
+      "<td class='no-print'>"+(r.policy?'<button type="button" data-edit-credit="'+esc(r.policy.id)+'">تعديل</button> <button type="button" data-del-credit="'+esc(r.policy.id)+'">حذف</button>':"")+"</td></tr>";
+    }).join(""):'<tr><td colspan="12" class="empty">لا تعرض عملاء بعد — أضف سياسة ائتمان أو فاتورة بيع مؤكدة</td></tr>')+"</tbody>";
   var stmtSel=$("stmtParty"),stmtCur=stmtSel.value;
   stmtSel.innerHTML='<option value="">اختر طرفا…</option>'+parties.map(function(pn){
     return '<option value="'+esc(pn)+'">'+esc(pn)+'</option>';}).join("");
   if(parties.indexOf(stmtCur)>=0) stmtSel.value=stmtCur;
   if(stmtSel.value){
-    var stmt=partyStatement(state.invoices,stmtSel.value,f.asOf);
-    $("stmtTable").innerHTML="<thead><tr><th>الرقم</th><th>النوع</th><th>التاريخ</th><th>الاستحقاق</th><th class='num'>الإجمالي</th><th class='num'>المسدد</th><th class='num'>المتبقي</th><th>الحالة</th></tr></thead><tbody>"+
-      stmt.rows.map(function(r){return "<tr><td>"+esc(r.no)+"</td><td>"+(r.type==="sale"?"بيع":"شراء")+"</td><td>"+esc(fmtDMY(r.date))+"</td><td>"+esc(fmtDMY(r.due))+"</td><td class='num'>"+fmt(r.total)+"</td><td class='num'>"+fmt(r.paid)+"</td><td class='num'><b>"+fmt(r.balance)+"</b></td><td>"+esc(statusLabel[r.status]||r.status)+"</td></tr>";}).join("")+
-      "</tbody><tfoot><tr><th colspan='4'>إجمالي كشف "+esc(stmt.party)+"</th><th class='num'>"+fmt(stmt.total)+"</th><th class='num'>"+fmt(stmt.paid)+"</th><th class='num'>"+fmt(stmt.balance)+"</th><th></th></tr></tfoot>";
+    var stmt=partyStatement(state.invoices,stmtSel.value,f.asOf,$("stmtFrom").value,$("stmtTo").value);
+    $("stmtTable").innerHTML="<thead><tr><th>الرقم</th><th>النوع</th><th>التاريخ</th><th>الاستحقاق</th><th class='num'>الإجمالي</th><th class='num'>المسدد</th><th class='num'>المتبقي</th><th class='num'>الرصيد الجاري</th><th>الحالة</th></tr></thead><tbody>"+
+      "<tr><td colspan='7'>رصيد افتتاحي قبل الفترة</td><td class='num'><b>"+fmt(stmt.opening)+"</b></td><td></td></tr>"+
+      stmt.rows.map(function(r){return "<tr><td>"+esc(r.no)+"</td><td>"+(r.type==="sale"?"بيع":"شراء")+"</td><td>"+esc(fmtDMY(r.date))+"</td><td>"+esc(fmtDMY(r.due))+"</td><td class='num'>"+fmt(r.total)+"</td><td class='num'>"+fmt(r.paid)+"</td><td class='num'><b>"+fmt(r.balance)+"</b></td><td class='num'>"+fmt(r.running)+"</td><td>"+esc(statusLabel[r.status]||r.status)+"</td></tr>";}).join("")+
+      "</tbody><tfoot><tr><th colspan='4'>حركة الفترة — "+esc(stmt.party)+"</th><th class='num'>"+fmt(stmt.total)+"</th><th class='num'>"+fmt(stmt.paid)+"</th><th class='num'>"+fmt(stmt.balance)+"</th><th class='num'>ختمي "+fmt(stmt.closing)+"</th><th></th></tr></tfoot>";
   }else{
     $("stmtTable").innerHTML='<tbody><tr><td class="empty">اختر عميلا أو موردا لعرض كشف حسابه (المؤكدة فقط)</td></tr></tbody>';
   }
@@ -2172,7 +2321,7 @@ function render(){
     }).join(""):'<tr><td colspan="7" class="empty">لا اصناف بعد. ادخل صنفا أولا ثم أمر بيع.</td></tr>')+"</tbody>";
 
   /* zero checks on full data */
-  $("checks").innerHTML=zeroChecks(state.items,state.invoices,f.asOf,state.purchaseDocs||[],state.returns||[],state.settings,state.salesOrders||[]).map(function(c){
+  $("checks").innerHTML=zeroChecks(state.items,state.invoices,f.asOf,state.purchaseDocs||[],state.returns||[],state.settings,state.salesOrders||[],state.creditPolicies||[]).map(function(c){
     var ok=Math.abs(c.value)<0.005;
     return '<div class="check'+(ok?"":" fail")+'"><div>'+esc(c.label)+'</div><div class="v">'+fmt(c.value)+'</div><div>'+(ok?"✔ صفر — الأرقام متطابقة":"✖ يوجد فرق")+'</div></div>';
   }).join("");
@@ -2191,7 +2340,7 @@ function showErrors(id,errs){
   el.scrollIntoView({block:"nearest"});
 }
 function markReal(){
-  if(state.meta&&state.meta.mode!=="real"){ state.meta={mode:"real",version:5}; }
+  if(state.meta&&state.meta.mode!=="real"){ state.meta={mode:"real",version:6}; }
 }
 function updateInvHint(){
   var total=r2((Number($("invQty").value)||0)*(Number($("invUnitPrice").value)||0));
@@ -2215,7 +2364,7 @@ document.querySelectorAll("nav.tabs button").forEach(function(btn){
     $("tab-"+btn.dataset.tab).classList.add("active");
   });
 });
-["fSearch","fCategory","fType","fParty","fStatus","fAsOf","fDocStatus","fFrom","fTo","ledgerItem","stmtParty","healthFilter","orderFilter"].forEach(function(id){
+["fSearch","fCategory","fType","fParty","fStatus","fAsOf","fDocStatus","fFrom","fTo","ledgerItem","stmtParty","stmtFrom","stmtTo","healthFilter","orderFilter"].forEach(function(id){
   $(id).addEventListener("input",render); $(id).addEventListener("change",render);
 });
 
@@ -2506,7 +2655,7 @@ $("btnExportAging").addEventListener("click",function(){
 });
 $("btnExcel").addEventListener("click",function(){
   var f=filtered();
-  var xml=buildSpreadsheetML(buildExcelSheets(f.items,f.invoices,f.asOf,state.purchaseDocs||[],state.returns||[],state.settings,state.salesOrders||[]),
+  var xml=buildSpreadsheetML(buildExcelSheets(f.items,f.invoices,f.asOf,state.purchaseDocs||[],state.returns||[],state.settings,state.salesOrders||[],state.creditPolicies||[]),
     "TradeBooks — نظام التجارة والمخزون"+(modeTag()?" (SAMPLE)":""),fmtDMY(todayISO()));
   downloadBlob("tradebooks-report"+modeTag()+"-"+todayISO()+".xls",
     new Blob(["\ufeff"+xml],{type:"application/vnd.ms-excel;charset=utf-8"}));
@@ -2719,6 +2868,53 @@ $("fileImportOrders").addEventListener("change",function(){
   }).catch(function(){showImportReport("استيراد أوامر البيع",0,["تعذرت قراءة الملف"]);});
   this.value="";
 });
+/* v6 credit policy CRUD + CSV */
+function openCreditForm(rec){
+  $("creditForm").hidden=false;
+  $("crId").value=rec?rec.id:"";$("crParty").value=rec?rec.party:"";
+  $("crLimit").value=rec?rec.limit:"";$("crDays").value=rec?rec.creditDays:30;
+  $("crMode").value=rec?rec.mode:"warn";$("crOwner").value=rec?rec.owner||"":"";
+  $("crNote").value=rec?rec.note||"":"";$("creditHint").textContent="";
+  $("crParty").focus();
+}
+$("btnAddCredit").addEventListener("click",function(){openCreditForm(null);});
+$("btnCancelCredit").addEventListener("click",function(){$("creditForm").hidden=true;});
+$("creditForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var rec={id:$("crId").value||("cr"+Date.now()),party:$("crParty").value.trim(),
+    limit:Number($("crLimit").value),creditDays:Number($("crDays").value),
+    mode:$("crMode").value,owner:$("crOwner").value.trim(),note:$("crNote").value.trim()};
+  var errs=validateCreditPolicy(rec,state.creditPolicies||[],rec.id);
+  if(errs.length){$("creditHint").textContent=errs.join("؛ ");return;}
+  var ix=(state.creditPolicies||[]).findIndex(function(x){return x.id===rec.id;});
+  if(ix>=0) state.creditPolicies[ix]=rec; else state.creditPolicies.push(rec);
+  markReal();save();$("creditForm").hidden=true;render();
+  var row=creditExposure(state.creditPolicies,state.invoices,state.salesOrders||[],state.items,state.returns||[],state.purchaseDocs||[],todayISO()).rows.filter(function(r){return r.party===rec.party;})[0];
+  if(row&&row.status==="over") alert("تنبيه: تعرض "+rec.party+" ("+fmt(row.exposure)+") متجاوز الحد ("+fmt(row.limit)+")"+(rec.mode==="block"?" — المنع الرقابي يحتاج اعتماد المسؤول قبل بيع آجل جديد.":"."));
+});
+document.addEventListener("click",function(ev){
+  var ed=ev.target.closest("[data-edit-credit]"),dl=ev.target.closest("[data-del-credit]");
+  if(ed){var rec=(state.creditPolicies||[]).filter(function(x){return x.id===ed.dataset.editCredit;})[0];if(rec)openCreditForm(rec);}
+  if(dl){if(confirm("حذف سياسة ائتمان هذا العميل؟ سيصبح بلا حد.")){state.creditPolicies=state.creditPolicies.filter(function(x){return x.id!==dl.dataset.delCredit;});markReal();save();render();}}
+});
+$("btnExportCredit").addEventListener("click",function(){
+  var credit=creditExposure(state.creditPolicies||[],state.invoices,state.salesOrders||[],state.items,state.returns||[],state.purchaseDocs||[],$("fAsOf").value||todayISO());
+  var rows=[["party","credit_limit","credit_days","mode","invoice_balance","open_order_value","exposure","available","used_pct","overdue","oldest_due","status","owner","note"]];
+  credit.rows.forEach(function(r){rows.push([r.party,r.limit,r.policy?r.policy.creditDays:"",r.policy?r.policy.mode:"",r.invoiceBalance,r.openOrderValue,r.exposure,r.available==null?"":r.available,r.usedPct==null?"":r.usedPct,r.overdue,r.oldestDue,r.statusLabel,r.policy?r.policy.owner||"":"",r.policy?r.policy.note||"":""]);});
+  downloadBlob("tradebooks-credit-limits"+modeTag()+"-"+todayISO()+".csv",new Blob(["\ufeff"+csvText(rows)],{type:"text/csv;charset=utf-8"}));
+});
+$("btnImportCredit").addEventListener("click",function(){$("fileImportCredit").click();});
+$("fileImportCredit").addEventListener("change",function(){
+  var file=this.files[0]; if(!file) return;
+  file.text().then(function(text){
+    var res=importCreditPoliciesCSV(text,state.creditPolicies||[],"crimp"+Date.now());
+    showImportPreview("استيراد حدود ائتمان",res,function(added){
+      added.forEach(function(rec){state.creditPolicies.push(rec);});
+      save();render();
+    });
+  }).catch(function(){showImportReport("استيراد حدود ائتمان",0,["تعذرت قراءة الملف"]);});
+  this.value="";
+});
 $("btnBackup").addEventListener("click",function(){
   downloadBlob("tradebooks-backup"+modeTag()+"-"+todayISO()+".json",
     new Blob([JSON.stringify(makeBackup(state,todayISO()),null,2)],{type:"application/json;charset=utf-8"}));
@@ -2735,12 +2931,12 @@ $("fileRestore").addEventListener("change",function(){
     if(!confirm("استبدال البيانات الحالية ("+state.items.length+" صنف، "+state.invoices.length+
       " فاتورة) بالنسخة المسترجعة ("+data.items.length+" صنف، "+data.invoices.length+" فاتورة)؟")) return;
     state={items:data.items,invoices:data.invoices,purchaseDocs:data.purchaseDocs||[],
-      returns:data.returns||[],salesOrders:data.salesOrders||[],
+      returns:data.returns||[],salesOrders:data.salesOrders||[],creditPolicies:data.creditPolicies||[],
       settings:normalizeSettings(data.settings),
-      meta:{mode:data.mode==="sample"?"sample":"real",version:5}};
+      meta:{mode:data.mode==="sample"?"sample":"real",version:6}};
     state.items.forEach(normalizeItem);syncSettingsInputs();
     save(); render();
-    showImportReport("استرجاع النسخة",data.items.length+data.invoices.length+(data.purchaseDocs||[]).length+(data.returns||[]).length+(data.salesOrders||[]).length,[]);
+    showImportReport("استرجاع النسخة",data.items.length+data.invoices.length+(data.purchaseDocs||[]).length+(data.returns||[]).length+(data.salesOrders||[]).length+(data.creditPolicies||[]).length,[]);
   }).catch(function(){ showImportReport("استرجاع النسخة",0,["تعذرت قراءة الملف"]); });
   this.value="";
 });
@@ -2757,10 +2953,10 @@ document.querySelectorAll("[data-print-tab]").forEach(function(btn){
   });
 });
 function loadSample(){
-  if((state.items.length||state.invoices.length||(state.purchaseDocs||[]).length||(state.returns||[]).length||(state.salesOrders||[]).length)&&
+  if((state.items.length||state.invoices.length||(state.purchaseDocs||[]).length||(state.returns||[]).length||(state.salesOrders||[]).length||(state.creditPolicies||[]).length)&&
      !confirm("استبدال البيانات الحالية ببيانات SAMPLE التجريبية الخيالية؟ احتفظ بنسخة احتياطية بصيغة JSON أولا إن كانت بياناتك حقيقية.")) return;
   var seed=seedData(todayISO());
-  state={items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs||[],returns:seed.returns||[],salesOrders:seed.salesOrders||[],settings:normalizeSettings(seed.settings),meta:{mode:"sample",version:5}};
+  state={items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs||[],returns:seed.returns||[],salesOrders:seed.salesOrders||[],creditPolicies:seed.creditPolicies||[],settings:normalizeSettings(seed.settings),meta:{mode:"sample",version:6}};
   syncSettingsInputs();
   $("fAsOf").value=todayISO(); save(); render();
 }
@@ -2770,7 +2966,7 @@ $("btnClear").addEventListener("click",function(){
     " فاتورة، "+(state.purchaseDocs||[]).length+" مطابقة شراء، "+(state.returns||[]).length+" مرتجع، "+(state.salesOrders||[]).length+" أمر بيع) والبدء فارغا؟ ينصح بتنزيل نسخة JSON احتياطية أولا.")) return;
   var typed=prompt("تأكيد أخير: اكتب كلمة «مسح» لمسح كل البيانات نهائيا والبدء من صفحة فارغة");
   if(typed!=="مسح"){alert("لم يتم المسح.");return;}
-  state={items:[],invoices:[],purchaseDocs:[],returns:[],salesOrders:[],settings:normalizeSettings(null),meta:{mode:"empty",version:5}};
+  state={items:[],invoices:[],purchaseDocs:[],returns:[],salesOrders:[],creditPolicies:[],settings:normalizeSettings(null),meta:{mode:"empty",version:6}};
   syncSettingsInputs();
   save(); render();
 });

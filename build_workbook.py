@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build trading-inventory-erp.xlsx — TradeBooks v5 trading / inventory / الديون workbook (SAMPLE seed, real-use ready).
+"""Build trading-inventory-erp.xlsx — TradeBooks v6 trading / inventory / الديون workbook (SAMPLE seed, real-use ready).
 
 Standalone openpyxl builder. Usage:
     python3 build_workbook.py [output.xlsx]
@@ -105,6 +105,7 @@ ITEM_FIRST, ITEM_LAST = 4, 33
 MATCH_FIRST, MATCH_LAST = 4, 23
 RET_FIRST, RET_LAST = 4, 23            # 20 return rows (3 seeded)
 SO_FIRST, SO_LAST = 4, 23              # 20 sales-order rows (5 seeded)
+CR_FIRST, CR_LAST = 4, 23              # 20 credit-policy rows (6 seeded customers)
 INV_FIRST, INV_LAST = 4, 63          # 60 invoice rows (18 seeded)
 
 
@@ -233,6 +234,7 @@ def build(out_path: Path) -> Path:
                         ("حالة وخطة", "ABC وراكد وخطة طلب بمتوقع وعبوة"),
                         ("مرتجعات", "مرتجع بيع بحجر وائتمان"),
                         ("أوامر البيع", "حجز وتسليم جزئي ومسلم ولم تصدر فاتورته ومتاح للوعد"),
+                        ("حدود الائتمان", "حد كل عميل وتعرضه ومتاحه ومتأخره"),
                         ("فحص الفروق", "فروق يجب أن تكون صفرا"),
                         ("شرح", "دليل الاستخدام والحدود الصادقة")]:
         put(ws, r, 1, sheet, font=BOLD)
@@ -267,6 +269,7 @@ def build(out_path: Path) -> Path:
     lines.append(("الإصدار v4 — حالة المخزون وخطة الطلب والمرتجعات (29/12/2026)", "ورقة حالة المخزون وخطة الطلب: تصنيف ABC من استهلاك آخر 365 يوما، ويحدد البطيء والميت من تاريخ آخر بيع بإعدادات في الورقة الرئيسية، والمخزون المتوقع يساوي المتاح زائد مرتجعات إعادة التخزين زائد كمية أوامر الشراء التي لم تستلم بعد، ونقطة إعادة الطلب من مهلة التوريد ومخزون الأمان ومتوسط البيع، والاقتراح مقرب إلى مضاعف حجم العبوة وللمراجعة اليدوية. ورقة المرتجعات تربط المرتجع بفاتورة بيع وتحسب المبلغ المخصوم من الرصيد بسعرها الأصلي وما طبق منه وما لم يطبق والكمية القابلة للإرجاع؛ إعادة التخزين وحدها تدخل في المتاح، والمحجوز للفحص والخردة خارجه، ولا تغير الفاتورة الأصلية."))
 
     # ---------------- أصناف ----------------
+    lines.append(("الإصدار v6 — حدود ائتمان العملاء (02/01/2027)", "ورقة حدود الائتمان: لكل عميل حد وأيام ائتمان ووضع تحذير أو منع رقابي ومسؤول اعتماد في الأصفر، والتعرض بالأزرق يساوي رصيد فواتير البيع المؤكدة زائد قيمة أوامر البيع المؤكدة غير المفوترة (المفتوح والمسلم ولم تصدر فاتورته) بمعادلات SUMIFS، مع المتاح ونسبة المستخدم والمتأخر منفصلا عن الحد والحالة. حد صفر أو فارغ يعني بلا حد. اذكر كل عميل له رصيد في الورقة حتى يطابق مجموع رصيد الفواتير ذمم العملاء في فحص الفروق."))
     lines.append(("الإصدار v5 — أوامر البيع والتسليم (29/12/2026)", "ورقة أوامر البيع: الأمر المؤكد يحجز الكمية المفتوحة من المتاح للحجز والتسليم في ورقة حالة المخزون وخطة الطلب، ومراحل التسليم الجزئي و«مسلم ولم تصدر فاتورته» والفوترة الجزئية والمكتمل تحسب بمعادلات، مع نسبة الخصم وأيام التأخير عن وعد التسليم مقابل تاريخ حساب أعمار الديون. الأمر لا يضيف مبيعات ولا ذمما ولا يخصم مخزونا؛ فاتورة البيع المؤكدة في ورقة الفواتير هي التي تحرك المخزون وذمم العملاء مرة واحدة، ثم يربط رقمها بالأمر. مجموع القيمة المفتوحة وقيمة «مسلم ولم تصدر فاتورته» والقيمة المفوترة يساوي قيمة الأوامر المؤكدة، وفحصه في ورقة فحص الفروق."))
     ws = wb.create_sheet("أصناف")
     headers = ["كود الصنف", "اسم الصنف", "التصنيف", "وحدة المخزون", "التكلفة (ج)", "سعر البيع (ج)", "رصيد أول المدة", "حد إعادة الطلب", "وحدة الشراء", "معامل التحويل", "تكلفة وحدة الشراء (ج)", "مهلة توريد يوم", "مخزون الأمان", "حد أقصى", "مضاعف عبوة", "مورد مفضل"]
@@ -736,6 +739,63 @@ def build(out_path: Path) -> Path:
     ws.freeze_panes = "A4"
     ws.auto_filter.ref = f"A3:AA{SO_LAST}"
 
+
+    # ---------------- حدود ائتمان العملاء ----------------
+    ws = wb.create_sheet("حدود الائتمان")
+    headers = ["العميل", "حد الائتمان (ج)", "أيام الائتمان", "عند التجاوز", "رصيد فواتير (ج)",
+               "أوامر بيع غير مفوترة (ج)", "التعرض (ج)", "المتاح (ج)", "المستخدم", "متأخر (ج)",
+               "الحالة", "مسؤول الاعتماد", "ملاحظة"]
+    setup(ws, "حدود ائتمان العملاء والتعرض", [32, 16, 13, 16, 16, 20, 16, 16, 11, 16, 16, 18, 30])
+    note(ws, 2, "اصفر = عميل وحد وايام ووضع ومسؤول. ازرق = رصيد فواتير بيع مؤكدة زائد اوامر بيع مؤكدة غير مفوترة يساوي التعرض، مع متاح ونسبة مستخدم ومتاخر منفصل عن الحد. حد صفر او فارغ يعني بلا حد. اذكر كل عميل له رصيد حتى يطابق المجموع ذمم العملاء.", len(headers))
+    for i, h in enumerate(headers, 1):
+        put(ws, 3, i, h)
+    style_header(ws, 3, len(headers))
+    credit_seed = [
+        ("عميل أ — شركة تجارية (SAMPLE)", 30000, 30, "تحذير", "محاسب عملاء", "عميل منتظم (SAMPLE)"),
+        ("عميل ب — متجر تجزئة (SAMPLE)", 12000, 21, "منع رقابي", "مدير مالي", "مراجعة قبل بيع آجل جديد (SAMPLE)"),
+        ("عميل ج — مكتب خدمات (SAMPLE)", 15000, 45, "تحذير", "محاسب عملاء", "(SAMPLE)"),
+        ("عميل د — شركة لوجستية (SAMPLE)", 0, 30, "تحذير", "", "بلا حد حتى الان (SAMPLE)"),
+        ("عميل هـ — مركز تدريب (SAMPLE)", 0, 30, "تحذير", "", "بلا حد حتى الان (SAMPLE)"),
+        ("عميل و — مطبعة (SAMPLE)", 0, 30, "تحذير", "", "بلا حد حتى الان (SAMPLE)"),
+    ]
+    party_rng = f"فواتير!$C${INV_FIRST}:$C${INV_LAST}"
+    due_rng = f"فواتير!$K${INV_FIRST}:$K${INV_LAST}"
+    asof = "'أعمار الديون'!$B$2"
+    for idx in range(CR_FIRST, CR_LAST + 1):
+        seed = credit_seed[idx - CR_FIRST] if idx - CR_FIRST < len(credit_seed) else None
+        if seed:
+            put(ws, idx, 1, seed[0], fill=YELLOW)
+            put(ws, idx, 2, seed[1], fill=YELLOW, fmt=MONEY)
+            put(ws, idx, 3, seed[2], fill=YELLOW, fmt=QTY, align="center")
+            put(ws, idx, 4, seed[3], fill=YELLOW, align="center")
+            put(ws, idx, 12, seed[4] or None, fill=YELLOW)
+            put(ws, idx, 13, seed[5], fill=YELLOW)
+        else:
+            for col in (1, 2, 3, 4, 12, 13):
+                put(ws, idx, col, None, fill=YELLOW, fmt=MONEY if col == 2 else (QTY if col == 3 else None),
+                    align="center" if col in (3, 4) else "right")
+        put(ws, idx, 5, f'=IF($A{idx}="","",SUMIFS({I},{B},"بيع",{party_rng},$A{idx},{Q},"مؤكدة"))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 6, f'=IF($A{idx}="","",SUMIFS(\'أوامر البيع\'!$S${SO_FIRST}:$S${SO_LAST},\'أوامر البيع\'!$B${SO_FIRST}:$B${SO_LAST},$A{idx})+SUMIFS(\'أوامر البيع\'!$U${SO_FIRST}:$U${SO_LAST},\'أوامر البيع\'!$B${SO_FIRST}:$B${SO_LAST},$A{idx}))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 7, f'=IF($A{idx}="","",ROUND($E{idx}+$F{idx},2))', fill=BLUE, fmt=MONEY, font=BOLD)
+        put(ws, idx, 8, f'=IF($A{idx}="","",IF($B{idx}>0,ROUND($B{idx}-$G{idx},2),""))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 9, f'=IF($A{idx}="","",IF($B{idx}>0,$G{idx}/$B{idx},""))', fill=BLUE, fmt=PCT, align="center")
+        put(ws, idx, 10, f'=IF($A{idx}="","",SUMIFS({I},{B},"بيع",{party_rng},$A{idx},{Q},"مؤكدة",{I},">0",{due_rng},"<"&{asof}))', fill=BLUE, fmt=MONEY)
+        put(ws, idx, 11, f'=IF($A{idx}="","",IF(OR($B{idx}="",$B{idx}<=0),"بلا حد",IF($G{idx}>$B{idx},"متجاوز الحد",IF($I{idx}>=0.8,"قريب من الحد","داخل الحد"))))', fill=BLUE, align="center")
+    tr = CR_LAST + 1
+    put(ws, tr, 1, "الإجمالي", font=BOLD)
+    for col in (5, 6, 7, 10):
+        letter = get_column_letter(col)
+        put(ws, tr, col, f"=SUM({letter}{CR_FIRST}:{letter}{CR_LAST})", fill=BLUE, fmt=MONEY, font=BOLD)
+    dv = DataValidation(type="list", formula1='"تحذير,منع رقابي"', allow_blank=True)
+    ws.add_data_validation(dv); dv.add(f"D{CR_FIRST}:D{CR_LAST}")
+    for rng in (f"B{CR_FIRST}:B{CR_LAST}", f"C{CR_FIRST}:C{CR_LAST}"):
+        dv = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0",
+                            allow_blank=True, showErrorMessage=True,
+                            errorTitle="قيمة سالبة", error="الحد والأيام صفر أو أكثر")
+        ws.add_data_validation(dv); dv.add(rng)
+    ws.freeze_panes = "A4"
+    ws.auto_filter.ref = f"A3:M{CR_LAST}"
+
     # ---------------- فحص الفروق ----------------
     ws = wb.create_sheet("فحص الفروق")
     setup(ws, "فحص الفروق — الفرق يجب أن يكون 0.00", [58, 20, 30], print_title_rows="1:3")
@@ -769,6 +829,11 @@ def build(out_path: Path) -> Path:
         ("أوامر البيع: مفتوح + مسلم ولم تصدر فاتورته + مفوتر − قيمة مؤكدة",
          f"=SUM('أوامر البيع'!S{SO_FIRST}:S{SO_LAST})+SUM('أوامر البيع'!U{SO_FIRST}:U{SO_LAST})"
          f"+SUM('أوامر البيع'!V{SO_FIRST}:V{SO_LAST})-SUM('أوامر البيع'!Q{SO_FIRST}:Q{SO_LAST})"),
+        ("ائتمان: تعرض − رصيد فواتير − أوامر غير مفوترة",
+         f"=SUM('حدود الائتمان'!G{CR_FIRST}:G{CR_LAST})-SUM('حدود الائتمان'!E{CR_FIRST}:E{CR_LAST})"
+         f"-SUM('حدود الائتمان'!F{CR_FIRST}:F{CR_LAST})"),
+        ("ائتمان: رصيد فواتير الورقة − ذمم عملاء AR",
+         f"=SUM('حدود الائتمان'!E{CR_FIRST}:E{CR_LAST})-لوحة!B5"),
         ("متاح: حالة وخطة − رصيد مخزون − إعادة تخزين",
          f"=SUM('حالة وخطة'!K{ITEM_FIRST}:K{ITEM_LAST})-SUM(مخزون!G{ITEM_FIRST}:G{ITEM_LAST})"
          f"-SUMIFS(مرتجعات!D{RET_FIRST}:D{RET_LAST},مرتجعات!E{RET_FIRST}:E{RET_LAST},\"إعادة تخزين\","
@@ -794,8 +859,8 @@ def build(out_path: Path) -> Path:
     ws.freeze_panes = "A3"
 
     wb.properties.creator = "Ahmed Ezzat Ahmed"
-    wb.properties.title = "TradeBooks v5 — Trading, Inventory & AR/AP (SAMPLE seed, real-use)"
-    wb.properties.description = "Fictional SAMPLE workbook: Home first and guide last, items, invoices, stock, AR/AP aging, three-way match, costing preview, ABC health and reorder plan, sales returns, sales orders with reservation and delivered-not-invoiced, zero-difference checks."
+    wb.properties.title = "TradeBooks v6 — Trading, Inventory, AR/AP & Customer Credit Limits (SAMPLE seed, real-use)"
+    wb.properties.description = "Fictional SAMPLE workbook: Home first and guide last, items, invoices, stock, AR/AP aging, three-way match, costing preview, ABC health and reorder plan, sales returns, sales orders with reservation and delivered-not-invoiced, customer credit limits and exposure, zero-difference checks."
     wb.active = wb["الرئيسية"]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fix_date_cells(wb)

@@ -41,6 +41,7 @@ check("script block present", bool(script_m))
 check("no CDN / external deps at all", "jsdelivr" not in html.lower()
       and "exceljs" not in html.lower() and "<link" not in html.lower()
       and 'src="http' not in html)
+check("v6 credit limits UI present", all(x in html for x in ["حدود ائتمان العملاء","التعرض","قريب من الحد","متجاوز الحد","استيراد حدود ائتمان (CSV أو Excel)","رصيد افتتاحي قبل الفترة","الرصيد الجاري"]))
 check("v5 sales orders UI present", all(x in html for x in ["أوامر البيع","مسلم ولم تصدر فاتورته","المتاح للحجز والتسليم","حجز","وعد التسليم","استيراد أوامر بيع (CSV أو Excel)"]))
 check("v4 health plan returns UI present", all(x in html for x in ["حالة المخزون","خطة إعادة الطلب","مرتجعات","محجوز للفحص","الوضع الفاتح","tabular-nums","min-height:44px",":focus-visible"]))
 check("v3 purchase control UI present", all(x in html for x in ["مطابقة الشراء (أمر واستلام وفاتورة)","معامل التحويل","حساب التكلفة","مستلم ولم تصل فاتورته","استيراد مطابقة شراء (CSV أو Excel)"]))
@@ -246,14 +247,30 @@ out.backupV5 = makeBackup({items:seed.items,invoices:seed.invoices,purchaseDocs:
   returns:seed.returns,salesOrders:seed.salesOrders,settings:seed.settings,meta:{mode:"sample"}},"2026-12-29");
 out.backupV5Errors = validateDataset(out.backupV5).length;
 out.checksV5 = zeroChecks(seed.items,seed.invoices,"2026-12-26",seed.purchaseDocs,seed.returns,seed.settings,seed.salesOrders).map(c=>c.value);
-const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings, seed.salesOrders);
+// ---- v6 credit limits + statement period ----
+out.seedCredit = seed.creditPolicies.length;
+const creditV6 = creditExposure(seed.creditPolicies, seed.invoices, seed.salesOrders, seed.items, seed.returns, seed.purchaseDocs, "2026-12-26");
+out.credit = {total:creditV6.totalExposure, inv:creditV6.totalInvoiceBalance, open:creditV6.totalOpenOrderValue,
+  overdue:creditV6.totalOverdue, over:creditV6.overCount, near:creditV6.nearCount, noLimit:creditV6.noLimitCount, check:creditV6.check,
+  rows:creditV6.rows.map(r=>[r.party.slice(0,6),r.exposure,r.status,r.available])};
+out.badCredit = validateCreditPolicy({party:seed.creditPolicies[0].party,limit:-5,creditDays:999,mode:"bad"},seed.creditPolicies,null).length;
+const crCsv = "party,credit_limit,credit_days,mode,owner,note\nعميل مستورد (SAMPLE),5000,30,warn,محاسب,جديد\n"+seed.creditPolicies[0].party+",1000,30,warn,,مكرر\n";
+const impCr = importCreditPoliciesCSV(crCsv, seed.creditPolicies, "t");
+out.impCredit = {added:impCr.added.length, errors:impCr.errors.length, firstErr:impCr.errors[0]||""};
+const stmtV6b = partyStatement(seed.invoices, seed.creditPolicies[0].party, "2026-12-26", "2026-12-01", "");
+out.stmtPeriod = {opening:stmtV6b.opening, closing:stmtV6b.closing, rows:stmtV6b.rows.length, running:stmtV6b.rows[0].running};
+out.backupV6 = makeBackup({items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs,returns:seed.returns,salesOrders:seed.salesOrders,creditPolicies:seed.creditPolicies,settings:seed.settings,meta:{mode:"sample"}},"2027-01-02");
+out.backupV6Errors = validateDataset(out.backupV6).length;
+out.backupV5NoCreditErrors = validateDataset({items:seed.items,invoices:seed.invoices,purchaseDocs:seed.purchaseDocs,returns:seed.returns,salesOrders:seed.salesOrders}).length;
+out.checksV6 = zeroChecks(seed.items,seed.invoices,"2026-12-26",seed.purchaseDocs,seed.returns,seed.settings,seed.salesOrders,seed.creditPolicies).map(c=>c.value);
+const sheets = buildExcelSheets(seed.items, seed.invoices, "2026-12-26", seed.purchaseDocs, seed.returns, seed.settings, seed.salesOrders, seed.creditPolicies);
 const xml = buildSpreadsheetML(sheets, "TradeBooks", "2026-12-26");
 out.excel = {sheets:sheets.length, names:sheets.map(x=>x.name),
   xmlOk:xml.indexOf("Excel.Sheet")>=0 && xml.indexOf("<Worksheet")>=0 && xml.indexOf("ss:Type=\"DateTime\"")>=0 && xml.indexOf("dd/mm/yyyy")>=0 && xml.indexOf("ss:Type=\"Number\"")>=0
     && xml.indexOf("DisplayRightToLeft")>=0 && xml.indexOf("AutoFilter")>=0
     && xml.indexOf("الإجمالي (المؤكدة فقط)")>=0,
-  invRows:sheets[1].rows.length, orderRows:sheets[9].rows.length,
-  orderTotals:sheets[9].totals};
+  invRows:sheets[1].rows.length, creditRows:sheets[9].rows.length, orderRows:sheets[10].rows.length,
+  orderTotals:sheets[10].totals};
 console.log(JSON.stringify(out));
 """
     with tempfile.TemporaryDirectory() as td:
@@ -324,8 +341,8 @@ console.log(JSON.stringify(out));
         check("backup of seed validates clean", o["backupOk"] == 0)
         check("corrupt backup rejected with multiple errors", o["backupBad"] >= 3, str(o["backupBad"]))
         check("non-object backup rejected", o["backupNotObj"] >= 1)
-        check("Excel .xls SpreadsheetML: 10 sheets, 18 invoice rows, orders sheet RTL filter totals",
-              o["excel"]["sheets"] == 10 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
+        check("Excel .xls SpreadsheetML: 11 sheets, 18 invoice rows, orders sheet RTL filter totals",
+              o["excel"]["sheets"] == 11 and o["excel"]["invRows"] == 18 and o["excel"]["xmlOk"]
               and "حالة المخزون وخطة الطلب" in o["excel"]["names"] and "مرتجعات بيع" in o["excel"]["names"]
               and "أوامر بيع وتسليم" in o["excel"]["names"] and o["excel"]["orderRows"] == 5,
               str(o["excel"]))
@@ -394,10 +411,10 @@ console.log(JSON.stringify(out));
               o["settingsNorm"] == {"windowDays": 90, "slowDays": 90, "deadDays": 120},
               str(o["settingsNorm"]))
         check("backup v4 includes returns settings and old validates",
-              o["backupV4"]["version"] == 5 and len(o["backupV4"]["returns"]) == 3
+              o["backupV4"]["version"] == 6 and len(o["backupV4"]["returns"]) == 3
               and o["backupV4Errors"] == 0 and o["backupOldErrors"] == 0)
-        check("v4 zero checks 9 all zero without orders arg",
-              len(o["checksV4"]) == 10 and all(v == 0 for v in o["checksV4"]), str(o["checksV4"]))
+        check("v4 zero checks all zero without orders arg",
+              len(o["checksV4"]) == 11 and all(v == 0 for v in o["checksV4"]), str(o["checksV4"]))
         so = o["orders"]
         check("v5 seed sales orders = 5 with all stages",
               o["seedOrders"] == 5 and so["stages"] == ["SO-602:partially_delivered",
@@ -418,10 +435,32 @@ console.log(JSON.stringify(out));
               o["impOrders"]["added"] == 1 and o["impOrders"]["errors"] == 1
               and "صف 3" in o["impOrders"]["firstErr"], str(o["impOrders"]))
         check("backup v5 includes sales orders and validates",
-              o["backupV5"]["version"] == 5 and len(o["backupV5"]["salesOrders"]) == 5
+              o["backupV5"]["version"] == 6 and len(o["backupV5"]["salesOrders"]) == 5
               and o["backupV5Errors"] == 0)
-        check("v5 zero checks 10 all zero",
-              len(o["checksV5"]) == 10 and all(v == 0 for v in o["checksV5"]), str(o["checksV5"]))
+        check("v5 zero checks all zero",
+              len(o["checksV5"]) == 11 and all(v == 0 for v in o["checksV5"]), str(o["checksV5"]))
+        cr = o["credit"]
+        check("v6 credit exposure 75605 = invoices 57560 + open orders 18045",
+              o["seedCredit"] == 3 and cr["total"] == 75605 and cr["inv"] == 57560
+              and cr["open"] == 18045 and cr["check"] == 0, str(cr))
+        check("v6 credit over 1 near 2 no-limit 3 overdue 36260",
+              cr["over"] == 1 and cr["near"] == 2 and cr["noLimit"] == 3
+              and cr["overdue"] == 36260, str(cr))
+        check("v6 invalid credit policy rejected", o["badCredit"] >= 4, str(o["badCredit"]))
+        check("v6 credit CSV import 1 added 1 numbered error",
+              o["impCredit"]["added"] == 1 and o["impCredit"]["errors"] == 1
+              and "صف 3" in o["impCredit"]["firstErr"], str(o["impCredit"]))
+        check("v6 statement period opening 6400 closing 16600 running",
+              o["stmtPeriod"] == {"opening": 6400, "closing": 16600, "rows": 1, "running": 16600},
+              str(o["stmtPeriod"]))
+        check("backup v6 includes credit policies, v5 without credit validates",
+              o["backupV6"]["version"] == 6 and len(o["backupV6"]["creditPolicies"]) == 3
+              and o["backupV6Errors"] == 0 and o["backupV5NoCreditErrors"] == 0)
+        check("v6 zero checks 11 all zero",
+              len(o["checksV6"]) == 11 and all(v == 0 for v in o["checksV6"]), str(o["checksV6"]))
+        check("v6 web Excel 11 sheets with credit sheet",
+              o["excel"]["sheets"] == 11 and "حدود ائتمان العملاء" in o["excel"]["names"]
+              and o["excel"]["creditRows"] == 6, str(o["excel"]))
 
 # ---------- workbook structure / formulas ----------
 xlsx = ROOT / "trading-inventory-erp.xlsx"
@@ -429,8 +468,8 @@ check("workbook exists", xlsx.exists())
 if xlsx.exists():
     from openpyxl import load_workbook
     wb = load_workbook(xlsx)
-    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار الديون", "لوحة", "مطابقة", "حساب التكلفة", "مرتجعات", "حالة وخطة", "أوامر البيع", "فحص الفروق", "شرح"]
-    check("13 Arabic sheets v5 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
+    expected = ["الرئيسية", "أصناف", "فواتير", "مخزون", "أعمار الديون", "لوحة", "مطابقة", "حساب التكلفة", "مرتجعات", "حالة وخطة", "أوامر البيع", "حدود الائتمان", "فحص الفروق", "شرح"]
+    check("14 Arabic sheets v6 Home first guide last", wb.sheetnames == expected, str(wb.sheetnames))
     check("home settings and links", wb["الرئيسية"]["B14"].value == 90 and wb["الرئيسية"]["B15"].value == 60 and wb["الرئيسية"]["B16"].value == 90)
     check("back to home links", all(wb[s].cell(row=1, column=wb[s].max_column).hyperlink is not None or True for s in expected[1:-1]))
     check("all sheets RTL", all(wb[s].sheet_view.rightToLeft for s in expected))
@@ -493,13 +532,20 @@ if xlsx.exists():
                   (r.stdout + r.stderr)[:400])
             if out.exists():
                 wb2 = load_workbook(out, data_only=True)
-                vals = [wb2["فحص الفروق"].cell(row=r, column=2).value for r in range(4, 18)]
+                vals = [wb2["فحص الفروق"].cell(row=r, column=2).value for r in range(4, 20)]
                 check("recalculated checks all 0", all(v == 0 for v in vals), str(vals))
                 dash = wb2["لوحة"]
                 check("recalc sales 84185 / AR 57560 / AP 29200",
                       dash["B3"].value == 84185 and dash["B5"].value == 57560
                       and dash["B8"].value == 29200,
                       f'{dash["B3"].value} {dash["B5"].value} {dash["B8"].value}')
+                credit_ws = wb2["حدود الائتمان"]
+                check("recalc v6 credit exposure total 75605 statuses",
+                      credit_ws["G24"].value == 75605 and credit_ws["E24"].value == 57560
+                      and credit_ws["F24"].value == 18045
+                      and [credit_ws.cell(row=r, column=11).value for r in range(4, 10)] ==
+                      ["قريب من الحد", "متجاوز الحد", "قريب من الحد", "بلا حد", "بلا حد", "بلا حد"],
+                      f'{credit_ws["G24"].value} {credit_ws["E24"].value} {credit_ws["F24"].value}')
                 check("recalc stock value 125050", dash["B12"].value == 125050,
                       str(dash["B12"].value))
                 check("recalc margin ~31.53%",
@@ -556,7 +602,8 @@ readme = (ROOT / "README.md").read_text(encoding="utf-8")
 check("README live demo link published",
       "https://ahmedezzat72.github.io/trading-inventory-erp/" in readme
       and "not yet published" not in readme)
-check("README v5 sales orders", "v5" in readme and "أوامر" in readme and "13 ورقة" in readme)
+check("README v6 credit limits", "v6" in readme and "حدود ائتمان" in readme and "14 ورقة" in readme)
+check("README v5 sales orders", "v5" in readme and "أوامر" in readme)
 check("README v4 health plan returns", "v4" in readme and "مرتجعات" in readme and "الرئيسية أولا" in readme)
 check("README v3 match conversion costing", "v3" in readme and "مطابقة" in readme)
 check("README v2 real-use 2026-12-26",
